@@ -1,0 +1,18 @@
+cameras:
+  - classroom_id: 1
+    classroom_number: "101"
+    url: "0"
+    angle: 35
+    active: true
+    
+  - classroom_id: 2
+    classroom_number: "102"
+    url: "rtsp://192.168.1.101:554/stream"
+    angle: 40
+    active: true
+    
+  - classroom_id: 3
+    classroom_number: "103"
+    url: "0"  # Webcam for testing
+    angle: 0
+    active: true

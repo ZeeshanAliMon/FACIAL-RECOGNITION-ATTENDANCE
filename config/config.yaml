@@ -1,24 +1,37 @@
 system:
-  detection_interval: 20
-  presence_threshold: 0.75  # 75% presence = Present
-  grace_period: 1200  # seconds (20 minutes) for temporary occlusions
+  detection_interval: 90  
+  presence_threshold: 0.75  
+  grace_period: 1200  
   fps: 10
   log_level: INFO
   
 recognition:
-  confidence_threshold: 0.4  # Lower = stricter matching
+  confidence_threshold: 0.35  
   min_face_size: 80  # pixels
   model_path: models/w600k_r50.xml
   embeddings_path: embeddings/buffalo_embeddings.pkl
   
 detection:
+  
+  person_detector: yolo  # Change to 'openvino' for FPGA deployment
+  
+  # YOLOv8 settings
   person_model: models/yolov8n.pt
-  person_conf: 0.4
+  person_conf: 0.4  # Increased from 0.4 for fewer false positives
+  skip_frames: 2  # Process every Nth frame for performance
+  min_consecutive_detections: 2  # Must be detected N times to be valid
+  
+  # OpenVINO person detector (for FPGA)
+  person_model_openvino: models/person-detection-0202.xml
+  person_conf_openvino: 0.5
+  
+  # Face detection
   face_model: models/face-detection-adas-0001.xml
   face_conf: 0.2
   
 camera:
   default_resolution: [1920, 1080]
+  process_resolution: [640, 480]  # Resize to this before processing
   zoom_levels: [1.0, 1.5]
   capture_per_zoom: 2  # frames per zoom level
   rtsp_timeout: 10  # seconds
@@ -29,10 +42,13 @@ database:
 export:
   format: xlsx  # csv or xlsx
   output_dir: reports/
+  highlight_absent: true
   
 email:
+  enabled: false  # Set to true to enable email notifications
   smtp_server: smtp.gmail.com
   smtp_port: 587
   sender_email: attendance@university.edu
-  sender_password: your_password_here
+  sender_password: your_app_password_here
+  instructor_email: instructor@university.edu
   use_tls: true

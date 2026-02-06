@@ -9,6 +9,8 @@ from gui.camera_page import CameraPage
 from gui.students_page import StudentsPage
 from gui.attendance_page import AttendancePage
 from gui.sessions_page import SessionsPage
+from gui.courses_page import CoursesPage
+from gui.settings_page import SettingsPage
 
 WINDOW_SIZE = "1320x840+20+20"
 WIDTH = 1320
@@ -50,7 +52,7 @@ class AttendanceSystemGUI:
 
         self.create_button(
             bg_label, "gui/images/add.jpg",
-            "Add Student", self.add_student,
+            "Courses", self.open_courses,
             560, 120
         )
 
@@ -59,11 +61,17 @@ class AttendanceSystemGUI:
             "Attendance", self.open_attendance,
             560, 360
         )
+        
+        self.create_button(
+            bg_label, "gui/images/exit.jpg",
+            "Sessions", self.open_sessions,
+            1020, 120
+        )
 
         self.create_button(
             bg_label, "gui/images/exit.jpg",
             "Exit", self.exit_app,
-            1020, 240
+            1020, 360
         )
 
     def create_button(self, parent, img_path, text, cmd, x, y):
@@ -93,13 +101,17 @@ class AttendanceSystemGUI:
         win = Toplevel(self.root)
         StudentsPage(win)
     
-    def add_student(self):
-        import subprocess
-        subprocess.Popen([sys.executable, "scripts/add_student.py"])
+    def open_courses(self):
+        win = Toplevel(self.root)
+        CoursesPage(win)
     
     def open_attendance(self):
         win = Toplevel(self.root)
         AttendancePage(win)
+    
+    def open_sessions(self):
+        win = Toplevel(self.root)
+        SessionsPage(win)
 
     def exit_app(self):
         self.root.destroy()

@@ -16,7 +16,7 @@ build/
 *.sqlite
 *.sqlite3
 
-# Models (large files)
+
 *.pt
 *.bin
 *.xml
@@ -30,11 +30,9 @@ embeddings/*.pkl
 logs/
 *.log
 
-# OS
 .DS_Store
 Thumbs.db
 
-# IDE
 .vscode/
 .idea/
 *.swp
@@ -44,7 +42,7 @@ Thumbs.db
 reports/
 *.xlsx
 *.csv
-
+/
 
 Dataset/
 videos/

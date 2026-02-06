@@ -1,7 +1,8 @@
+# core/detection/person_tracker.py
 from ultralytics import YOLO
 
 class PersonTracker:
-    def __init__(self, model_path='yolov8n.pt', conf=0.4):
+    def __init__(self, model_path='models/yolov8n.pt', conf=0.3):
         self.model = YOLO(model_path)
         self.conf = conf
     
@@ -16,7 +17,7 @@ class PersonTracker:
         
         persons = []
         
-        if results and results[0].boxes.id is not None:
+        if results and results[0].boxes is not None and results[0].boxes.id is not None:
             boxes = results[0].boxes.xyxy.cpu().numpy()
             ids = results[0].boxes.id.cpu().numpy()
             

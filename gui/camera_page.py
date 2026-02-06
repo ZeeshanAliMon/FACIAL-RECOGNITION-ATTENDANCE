@@ -95,32 +95,12 @@ class CameraPage:
             
             if frame is None:
                 continue
-            
+            frame = cv2.resize(frame,(400,400))
             persons = self.person_tracker.track(frame)
             student_count = len(persons)
             
             for x1, y1, x2, y2, tid in persons:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                
-                person_crop = frame[y1:y2, x1:x2]
-                if person_crop.size > 0:
-                    faces = self.face_detector.detect(person_crop)
-                    
-                    if faces:
-                        fx1, fy1, fx2, fy2 = faces[0]
-                        face_crop = person_crop[fy1:fy2, fx1:fx2]
-                        
-                        if face_crop.size > 0:
-                            student_id, conf = self.recognizer.recognize(face_crop)
-                            
-                            if student_id:
-                                student = self.db.get_student(student_id=student_id)
-                                name = student.student_name if student else f"ID:{student_id}"
-                            else:
-                                name = "Unknown"
-                            
-                            cv2.putText(frame, name, (x1, y1-10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-            
             cv2.putText(frame, f"Students: {student_count}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
             
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)

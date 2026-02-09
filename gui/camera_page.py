@@ -106,6 +106,7 @@ class CameraPage:
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             img = Image.fromarray(frame_rgb)
             img = img.resize((1260, 650))
+            cv2.imshow("image",img)
             imgtk = ImageTk.PhotoImage(image=img)
             
             self.video_frame.imgtk = imgtk

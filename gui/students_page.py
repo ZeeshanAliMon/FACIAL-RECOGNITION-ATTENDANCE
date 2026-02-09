@@ -1,11 +1,14 @@
-
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tkinter import *
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from database.manager import DatabaseManager
+import cv2
+from PIL import Image, ImageTk
+from core.detection.face_detector import FaceDetector
+from core.recognition.face_recognizer_openvino import FaceRecognizer
 
 class StudentsPage:
     def __init__(self, root):
@@ -14,6 +17,8 @@ class StudentsPage:
         self.root.geometry("1000x700")
         
         self.db = DatabaseManager()
+        self.face_detector = FaceDetector()
+        self.recognizer = FaceRecognizer()
         
         self.setup_ui()
         self.load_students()
@@ -26,7 +31,8 @@ class StudentsPage:
         button_frame.pack(fill=X, padx=10, pady=5)
         
         Button(button_frame, text="Add Student", command=self.add_student, bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
-        Button(button_frame, text="Refresh", command=self.load_students, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Add Face Images", command=self.add_face_images, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Refresh", command=self.load_students, bg="#95a5a6", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Back", command=self.root.destroy, bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
         
         tree_frame = Frame(self.root)
@@ -35,7 +41,7 @@ class StudentsPage:
         scrollbar = Scrollbar(tree_frame)
         scrollbar.pack(side=RIGHT, fill=Y)
         
-        self.tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set, columns=("ID", "Name", "Email"), show="headings")
+        self.tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set, columns=("ID", "Name", "Email", "Embeddings"), show="headings")
         self.tree.pack(fill=BOTH, expand=True)
         
         scrollbar.config(command=self.tree.yview)
@@ -43,10 +49,15 @@ class StudentsPage:
         self.tree.heading("ID", text="University ID")
         self.tree.heading("Name", text="Name")
         self.tree.heading("Email", text="Email")
+        self.tree.heading("Embeddings", text="Face Registered")
         
         self.tree.column("ID", width=150)
         self.tree.column("Name", width=250)
         self.tree.column("Email", width=300)
+        self.tree.column("Embeddings", width=150)
+        
+        self.tree.tag_configure('no_face', background='#ffcccc')
+        self.tree.tag_configure('has_face', background='#ccffcc')
     
     def load_students(self):
         for item in self.tree.get_children():
@@ -55,12 +66,19 @@ class StudentsPage:
         students = self.db.get_all_students()
         
         for student in students:
-            self.tree.insert("", END, values=(student.university_id, student.student_name, student.email or "N/A"))
+            has_embedding = student.student_id in self.recognizer.embeddings_db
+            status = "✓ Yes" if has_embedding else "✗ No"
+            tag = 'has_face' if has_embedding else 'no_face'
+            
+            self.tree.insert("", END, 
+                           iid=student.student_id,
+                           values=(student.university_id, student.student_name, student.email or "N/A", status),
+                           tags=(tag,))
     
     def add_student(self):
         add_window = Toplevel(self.root)
         add_window.title("Add New Student")
-        add_window.geometry("400x300")
+        add_window.geometry("400x350")
         
         Label(add_window, text="Add New Student", font=("Arial", 14, "bold")).pack(pady=10)
         
@@ -89,12 +107,196 @@ class StudentsPage:
                 return
             
             try:
-                self.db.add_student(uni_id, name, email if email else None)
-                messagebox.showinfo("Success", "Student added successfully!\n\nNote: To add face embeddings, run:\npython scripts/add_student.py")
+                student_id = self.db.add_student(uni_id, name, email if email else None)
                 add_window.destroy()
+                
+                response = messagebox.askyesno(
+                    "Student Added", 
+                    f"{name} added successfully!\n\nDo you want to add face images now?\n(Required for attendance recognition)"
+                )
+                
+                if response:
+                    self.add_face_images_for_student(student_id, name)
+                
                 self.load_students()
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to add student: {e}")
         
         Button(add_window, text="Save", command=save, bg="#27ae60", fg="white", width=15).pack(pady=10)
         Button(add_window, text="Cancel", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+    
+    def add_face_images(self):
+        selection = self.tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Please select a student first!")
+            return
+        
+        student_id = int(selection[0])
+        student = self.db.get_student(student_id=student_id)
+        
+        if not student:
+            return
+        
+        self.add_face_images_for_student(student_id, student.student_name)
+    
+    def add_face_images_for_student(self, student_id, student_name):
+        choice_window = Toplevel(self.root)
+        choice_window.title("Add Face Images")
+        choice_window.geometry("400x250")
+        
+        Label(choice_window, text=f"Add Face Images for {student_name}", font=("Arial", 14, "bold")).pack(pady=20)
+        
+        Label(choice_window, text="Choose method:", font=("Arial", 12)).pack(pady=10)
+        
+        Button(choice_window, text="📁 Select Images from Folder", 
+               command=lambda: self.select_images_from_folder(student_id, student_name, choice_window),
+               bg="#3498db", fg="white", width=30, height=2).pack(pady=10)
+        
+        Button(choice_window, text="📷 Capture from Webcam",
+               command=lambda: self.capture_from_webcam(student_id, student_name, choice_window),
+               bg="#27ae60", fg="white", width=30, height=2).pack(pady=10)
+        
+        Button(choice_window, text="Cancel", command=choice_window.destroy,
+               bg="gray", fg="white", width=15).pack(pady=10)
+    
+    def select_images_from_folder(self, student_id, student_name, parent_window):
+        filepaths = filedialog.askopenfilenames(
+            title=f"Select face images for {student_name}",
+            filetypes=[("Image files", "*.jpg *.jpeg *.png"), ("All files", "*.*")]
+        )
+        
+        if not filepaths:
+            return
+        
+        parent_window.destroy()
+        
+        embeddings = []
+        valid_count = 0
+        
+        for filepath in filepaths:
+            img = cv2.imread(filepath)
+            if img is None:
+                continue
+            
+            faces = self.face_detector.detect(img)
+            if not faces:
+                continue
+            
+            x1, y1, x2, y2 = faces[0]
+            face_crop = img[y1:y2, x1:x2]
+            
+            if face_crop.size == 0:
+                continue
+            
+            embedding = self.recognizer.get_embedding(face_crop)
+            embeddings.append(embedding)
+            valid_count += 1
+        
+        if valid_count == 0:
+            messagebox.showerror("Error", "No valid faces found in selected images!")
+            return
+        
+        import numpy as np
+        avg_embedding = np.mean(embeddings, axis=0)
+        
+        self.recognizer.embeddings_db[student_id] = avg_embedding
+        self.recognizer.save_embeddings()
+        
+        messagebox.showinfo("Success", f"Added {valid_count} face images for {student_name}!")
+        self.load_students()
+    
+    def capture_from_webcam(self, student_id, student_name, parent_window):
+        parent_window.destroy()
+        
+        capture_window = Toplevel(self.root)
+        capture_window.title(f"Capture Face - {student_name}")
+        capture_window.geometry("800x700")
+        
+        Label(capture_window, text=f"Capturing face images for {student_name}", 
+              font=("Arial", 14, "bold")).pack(pady=10)
+        
+        video_label = Label(capture_window, bg="black")
+        video_label.pack(fill=BOTH, expand=True, padx=10, pady=10)
+        
+        info_frame = Frame(capture_window)
+        info_frame.pack(fill=X, padx=10, pady=10)
+        
+        captured_label = Label(info_frame, text="Captured: 0/10", font=("Arial", 12, "bold"))
+        captured_label.pack()
+        
+        instruction_label = Label(info_frame, text="Press SPACE to capture, ESC to finish", 
+                                 font=("Arial", 10))
+        instruction_label.pack()
+        
+        cap = cv2.VideoCapture(0)
+        embeddings = []
+        captured_count = [0]
+        
+        def update_frame():
+            if captured_count[0] >= 10:
+                return
+            
+            ret, frame = cap.read()
+            if not ret:
+                return
+            
+            faces = self.face_detector.detect(frame)
+            
+            for x1, y1, x2, y2 in faces:
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            
+            cv2.putText(frame, f"Captured: {captured_count[0]}/10", (20, 40),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
+            
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(frame_rgb)
+            img = img.resize((780, 580))
+            imgtk = ImageTk.PhotoImage(image=img)
+            
+            video_label.imgtk = imgtk
+            video_label.configure(image=imgtk)
+            
+            capture_window.frame = frame
+            capture_window.faces = faces
+            
+            if captured_count[0] < 10:
+                capture_window.after(30, update_frame)
+        
+        def on_key(event):
+            if event.keysym == 'space' and hasattr(capture_window, 'faces') and capture_window.faces:
+                frame = capture_window.frame
+                x1, y1, x2, y2 = capture_window.faces[0]
+                face_crop = frame[y1:y2, x1:x2]
+                
+                if face_crop.size > 0:
+                    embedding = self.recognizer.get_embedding(face_crop)
+                    embeddings.append(embedding)
+                    captured_count[0] += 1
+                    captured_label.config(text=f"Captured: {captured_count[0]}/10")
+                    
+                    if captured_count[0] >= 10:
+                        finish_capture()
+            
+            elif event.keysym == 'Escape':
+                finish_capture()
+        
+        def finish_capture():
+            cap.release()
+            
+            if len(embeddings) == 0:
+                messagebox.showwarning("Warning", "No images captured!")
+                capture_window.destroy()
+                return
+            
+            import numpy as np
+            avg_embedding = np.mean(embeddings, axis=0)
+            
+            self.recognizer.embeddings_db[student_id] = avg_embedding
+            self.recognizer.save_embeddings()
+            
+            messagebox.showinfo("Success", f"Added {len(embeddings)} face images for {student_name}!")
+            capture_window.destroy()
+            self.load_students()
+        
+        capture_window.bind('<Key>', on_key)
+        update_frame()

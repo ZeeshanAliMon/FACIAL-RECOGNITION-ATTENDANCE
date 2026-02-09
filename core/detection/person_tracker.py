@@ -1,4 +1,4 @@
-# core/detection/person_tracker.py
+
 from ultralytics import YOLO
 
 class PersonTracker:

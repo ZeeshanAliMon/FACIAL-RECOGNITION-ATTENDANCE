@@ -1,5 +1,5 @@
 system:
-  detection_interval: 90  
+  detection_interval: 10  
   presence_threshold: 0.75  
   grace_period: 1200  
   fps: 10
@@ -17,9 +17,9 @@ detection:
   
   # YOLOv8 settings
   person_model: models/yolov8n.pt
-  person_conf: 0.4  # Increased from 0.4 for fewer false positives
-  skip_frames: 2  # Process every Nth frame for performance
-  min_consecutive_detections: 2  # Must be detected N times to be valid
+  person_conf: 0.4  
+  skip_frames: 2  
+  min_consecutive_detections: 2s  # Must be detected N times to be valid
   
   # OpenVINO person detector (for FPGA)
   person_model_openvino: models/person-detection-0202.xml

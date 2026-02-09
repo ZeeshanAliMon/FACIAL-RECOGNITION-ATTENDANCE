@@ -10,9 +10,10 @@ class CoursesPage:
     def __init__(self, root):
         self.root = root
         self.root.title("Courses & Sections Management")
-        self.root.geometry("1200x700")
+        self.root.geometry("1400x800")
         
         self.db = DatabaseManager()
+        self.current_section_id = None
         
         self.setup_ui()
         self.load_courses()
@@ -26,48 +27,50 @@ class CoursesPage:
         
         Button(button_frame, text="Add Course", command=self.add_course, bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Add Section", command=self.add_section, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Enroll Students", command=self.enroll_students, bg="#e67e22", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Refresh", command=self.load_courses, bg="#95a5a6", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Back", command=self.root.destroy, bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
         
-        paned = PanedWindow(self.root, orient=HORIZONTAL)
-        paned.pack(fill=BOTH, expand=True, padx=10, pady=10)
+        main_paned = PanedWindow(self.root, orient=HORIZONTAL)
+        main_paned.pack(fill=BOTH, expand=True, padx=10, pady=10)
         
-        left_frame = Frame(paned)
-        paned.add(left_frame, width=500)
+        left_frame = Frame(main_paned)
+        main_paned.add(left_frame, width=400)
         
         Label(left_frame, text="Courses", font=("Arial", 14, "bold")).pack(pady=5)
         
-        tree_frame = Frame(left_frame)
-        tree_frame.pack(fill=BOTH, expand=True)
+        courses_tree_frame = Frame(left_frame)
+        courses_tree_frame.pack(fill=BOTH, expand=True)
         
-        scrollbar = Scrollbar(tree_frame)
-        scrollbar.pack(side=RIGHT, fill=Y)
+        courses_scrollbar = Scrollbar(courses_tree_frame)
+        courses_scrollbar.pack(side=RIGHT, fill=Y)
         
-        self.courses_tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set, 
+        self.courses_tree = ttk.Treeview(courses_tree_frame, yscrollcommand=courses_scrollbar.set, 
                                         columns=("Code", "Name"), show="headings")
         self.courses_tree.pack(fill=BOTH, expand=True)
         self.courses_tree.bind('<<TreeviewSelect>>', self.on_course_select)
         
-        scrollbar.config(command=self.courses_tree.yview)
+        courses_scrollbar.config(command=self.courses_tree.yview)
         
         self.courses_tree.heading("Code", text="Course Code")
         self.courses_tree.heading("Name", text="Course Name")
         
-        right_frame = Frame(paned)
-        paned.add(right_frame, width=650)
+        middle_frame = Frame(main_paned)
+        main_paned.add(middle_frame, width=500)
         
-        Label(right_frame, text="Sections", font=("Arial", 14, "bold")).pack(pady=5)
+        Label(middle_frame, text="Sections", font=("Arial", 14, "bold")).pack(pady=5)
         
-        sections_frame = Frame(right_frame)
+        sections_frame = Frame(middle_frame)
         sections_frame.pack(fill=BOTH, expand=True)
         
         sections_scrollbar = Scrollbar(sections_frame)
         sections_scrollbar.pack(side=RIGHT, fill=Y)
         
         self.sections_tree = ttk.Treeview(sections_frame, yscrollcommand=sections_scrollbar.set,
-                                         columns=("Sec#", "Classroom", "Schedule", "Time", "Duration"),
+                                         columns=("Sec#", "Classroom", "Schedule", "Time", "Duration", "Enrolled"),
                                          show="headings")
         self.sections_tree.pack(fill=BOTH, expand=True)
+        self.sections_tree.bind('<<TreeviewSelect>>', self.on_section_select)
         
         sections_scrollbar.config(command=self.sections_tree.yview)
         
@@ -76,6 +79,30 @@ class CoursesPage:
         self.sections_tree.heading("Schedule", text="Schedule")
         self.sections_tree.heading("Time", text="Start Time")
         self.sections_tree.heading("Duration", text="Duration (min)")
+        self.sections_tree.heading("Enrolled", text="Enrolled Students")
+        
+        self.sections_tree.column("Sec#", width=60)
+        self.sections_tree.column("Enrolled", width=130)
+        
+        right_frame = Frame(main_paned)
+        main_paned.add(right_frame, width=450)
+        
+        Label(right_frame, text="Enrolled Students", font=("Arial", 14, "bold")).pack(pady=5)
+        
+        enrolled_frame = Frame(right_frame)
+        enrolled_frame.pack(fill=BOTH, expand=True)
+        
+        enrolled_scrollbar = Scrollbar(enrolled_frame)
+        enrolled_scrollbar.pack(side=RIGHT, fill=Y)
+        
+        self.enrolled_tree = ttk.Treeview(enrolled_frame, yscrollcommand=enrolled_scrollbar.set,
+                                         columns=("ID", "Name"), show="headings")
+        self.enrolled_tree.pack(fill=BOTH, expand=True)
+        
+        enrolled_scrollbar.config(command=self.enrolled_tree.yview)
+        
+        self.enrolled_tree.heading("ID", text="University ID")
+        self.enrolled_tree.heading("Name", text="Student Name")
     
     def load_courses(self):
         for item in self.courses_tree.get_children():
@@ -104,23 +131,48 @@ class CoursesPage:
         for item in self.sections_tree.get_children():
             self.sections_tree.delete(item)
         
+        for item in self.enrolled_tree.get_children():
+            self.enrolled_tree.delete(item)
+        
         session = self.db.get_session()
         try:
-            from database.models import Section, Classroom
+            from database.models import Section, Classroom, Enrollment
             sections = session.query(Section).filter_by(course_id=course_id).all()
             
             for section in sections:
                 classroom = session.query(Classroom).filter_by(classroom_id=section.classroom_id).first()
                 classroom_num = classroom.classroom_number if classroom else "N/A"
                 
+                enrolled_count = session.query(Enrollment).filter_by(section_id=section.section_id).count()
+                
                 self.sections_tree.insert("", END,
+                                         iid=section.section_id,
                                          values=(section.section_number,
                                                 classroom_num,
                                                 section.schedule_type,
                                                 section.start_time,
-                                                section.duration_minutes))
+                                                section.duration_minutes,
+                                                f"{enrolled_count} students"))
         finally:
             session.close()
+    
+    def on_section_select(self, event):
+        selection = self.sections_tree.selection()
+        if not selection:
+            return
+        
+        self.current_section_id = int(selection[0])
+        self.load_enrolled_students(self.current_section_id)
+    
+    def load_enrolled_students(self, section_id):
+        for item in self.enrolled_tree.get_children():
+            self.enrolled_tree.delete(item)
+        
+        enrolled = self.db.get_enrolled_students(section_id)
+        
+        for student in enrolled:
+            self.enrolled_tree.insert("", END,
+                                     values=(student.university_id, student.student_name))
     
     def add_course(self):
         add_window = Toplevel(self.root)
@@ -242,6 +294,115 @@ class CoursesPage:
         
         Button(add_window, text="Save", command=save, bg="#27ae60", fg="white", width=15).pack(pady=10)
         Button(add_window, text="Cancel", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+    
+    def enroll_students(self):
+        if not self.current_section_id:
+            messagebox.showwarning("Warning", "Please select a section first!")
+            return
+        
+        enroll_window = Toplevel(self.root)
+        enroll_window.title("Enroll Students")
+        enroll_window.geometry("600x600")
+        
+        Label(enroll_window, text="Enroll Students to Section", font=("Arial", 14, "bold")).pack(pady=10)
+        
+        frame = Frame(enroll_window)
+        frame.pack(fill=BOTH, expand=True, padx=10, pady=10)
+        
+        Label(frame, text="Available Students:", font=("Arial", 12, "bold")).pack(anchor=W, pady=5)
+        
+        tree_frame = Frame(frame)
+        tree_frame.pack(fill=BOTH, expand=True)
+        
+        scrollbar = Scrollbar(tree_frame)
+        scrollbar.pack(side=RIGHT, fill=Y)
+        
+        student_tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set,
+                                    columns=("ID", "Name", "Status"), show="headings",
+                                    selectmode='extended')
+        student_tree.pack(fill=BOTH, expand=True)
+        
+        scrollbar.config(command=student_tree.yview)
+        
+        student_tree.heading("ID", text="University ID")
+        student_tree.heading("Name", text="Name")
+        student_tree.heading("Status", text="Status")
+        
+        student_tree.column("ID", width=150)
+        student_tree.column("Name", width=250)
+        student_tree.column("Status", width=150)
+        
+        enrolled_ids = {s.student_id for s in self.db.get_enrolled_students(self.current_section_id)}
+        all_students = self.db.get_all_students()
+        
+        for student in all_students:
+            status = "✓ Enrolled" if student.student_id in enrolled_ids else "Not Enrolled"
+            tag = 'enrolled' if student.student_id in enrolled_ids else 'not_enrolled'
+            
+            student_tree.insert("", END,
+                              iid=student.student_id,
+                              values=(student.university_id, student.student_name, status),
+                              tags=(tag,))
+        
+        student_tree.tag_configure('enrolled', background='#ccffcc')
+        student_tree.tag_configure('not_enrolled', background='#ffeecc')
+        
+        button_frame = Frame(enroll_window)
+        button_frame.pack(fill=X, padx=10, pady=10)
+        
+        def enroll_selected():
+            selection = student_tree.selection()
+            if not selection:
+                messagebox.showwarning("Warning", "Please select students to enroll!")
+                return
+            
+            enrolled_count = 0
+            already_enrolled = 0
+            
+            for student_id in selection:
+                student_id = int(student_id)
+                try:
+                    self.db.enroll_student(student_id, self.current_section_id)
+                    enrolled_count += 1
+                except:
+                    already_enrolled += 1
+            
+            messagebox.showinfo("Success", 
+                f"Enrolled {enrolled_count} students!\n"
+                f"{already_enrolled} were already enrolled.")
+            
+            enroll_window.destroy()
+            self.load_sections(self.courses_tree.selection()[0])
+            self.load_enrolled_students(self.current_section_id)
+        
+        def enroll_all():
+            not_enrolled = [s.student_id for s in all_students if s.student_id not in enrolled_ids]
+            
+            if not not_enrolled:
+                messagebox.showinfo("Info", "All students are already enrolled!")
+                return
+            
+            confirm = messagebox.askyesno("Confirm", 
+                f"Enroll all {len(not_enrolled)} not-enrolled students?")
+            
+            if confirm:
+                for student_id in not_enrolled:
+                    try:
+                        self.db.enroll_student(student_id, self.current_section_id)
+                    except:
+                        pass
+                
+                messagebox.showinfo("Success", f"Enrolled {len(not_enrolled)} students!")
+                enroll_window.destroy()
+                self.load_sections(self.courses_tree.selection()[0])
+                self.load_enrolled_students(self.current_section_id)
+        
+        Button(button_frame, text="Enroll Selected", command=enroll_selected, 
+               bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Enroll All", command=enroll_all,
+               bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Close", command=enroll_window.destroy,
+               bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
     
     def get_classrooms(self):
         session = self.db.get_session()

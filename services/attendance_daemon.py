@@ -62,6 +62,7 @@ class AttendanceDaemon:
     
     def check_sessions(self):
         active = self.db.get_active_sessions()
+        print(active)
         current_ids = {s.session_id for s in active}
         
         for session in active:

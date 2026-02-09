@@ -170,11 +170,19 @@ class SessionsPage:
                 
                 session_id = self.db.create_session(section_id, date, start_time, end_time)
                 
+                # Auto-enroll all students from this section
                 enrolled = self.db.get_enrolled_students(section_id)
                 student_ids = [s.student_id for s in enrolled]
-                self.db.init_attendance(session_id, student_ids)
                 
-                messagebox.showinfo("Success", f"Session {session_id} created successfully!\n{len(student_ids)} students enrolled.")
+                if len(student_ids) == 0:
+                    messagebox.showwarning("Warning", 
+                        f"Session {session_id} created but NO students enrolled in this section!\n\n"
+                        "Go to Courses page to enroll students in sections.")
+                else:
+                    self.db.init_attendance(session_id, student_ids)
+                    messagebox.showinfo("Success", 
+                        f"Session {session_id} created successfully!\n"
+                        f"{len(student_ids)} students enrolled and ready for attendance.")
                 create_window.destroy()
                 self.load_sessions()
             except Exception as e:

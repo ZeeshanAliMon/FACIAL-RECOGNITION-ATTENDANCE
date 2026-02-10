@@ -43,7 +43,7 @@ reports/
 *.xlsx
 *.csv
 /
-
+/scripts
 Dataset/
 videos/
 *.mp4

@@ -62,7 +62,7 @@ class AttendanceDaemon:
     
     def check_sessions(self):
         active = self.db.get_active_sessions()
-        print(active)
+        print("Active sections = ",active)
         current_ids = {s.session_id for s in active}
         
         for session in active:
@@ -85,47 +85,53 @@ class AttendanceDaemon:
         self.db.init_attendance(session.session_id, student_ids)
         
         self.temporal_trackers[session.session_id] = TemporalTracker(
-            session.session_id,
-            student_ids,
-            grace_period=self.config['system']['grace_period']
-        )
+    session.session_id,
+    student_ids,
+    detection_interval=self.detection_interval,
+    grace_period=self.config['system']['grace_period']
+)
         
         print(f"[DAEMON] Monitoring {len(student_ids)} students")
     
     def end_monitoring(self, session_id):
         print(f"[DAEMON] Ending session {session_id}")
         
-        session = self.active_sessions[session_id]
-        section = self.db.get_section_by_id(session.section_id)
-        
-        tracker = self.temporal_trackers[session_id]
-        results = tracker.get_all_presence(section.duration_minutes)
-        
-        threshold = self.config['system']['presence_threshold']
-        
-        for student_id, data in results.items():
-            status = 'Present' if data['presence_ratio'] >= threshold else 'Absent'
-            if 0.5 <= data['presence_ratio'] < threshold:
-                status = 'Late'
+        try:
+            session = self.active_sessions[session_id]
+            section = self.db.get_section_by_id(session.section_id)
             
-            self.db.update_attendance(
-                session_id,
-                student_id,
-                data['presence_minutes'],
-                data['presence_ratio'],
-                status,
-                data['first_seen'],
-                data['last_seen']
-            )
-        
-        self.db.update_session_status(session_id, 'completed')
-        
-        self.attendance_service.send_reports(session_id)
-        
-        del self.active_sessions[session_id]
-        del self.temporal_trackers[session_id]
-        
-        print(f"[DAEMON] Session {session_id} completed")
+            tracker = self.temporal_trackers[session_id]
+            results = tracker.get_all_presence(section.duration_minutes)
+            
+            threshold = self.config['system']['presence_threshold']
+            
+            for student_id, data in results.items():
+                if data['presence_ratio'] >= threshold:
+                    status = 'Present'
+                elif data['presence_ratio'] >= 0.5:
+                    status = 'Late'
+                else:
+                    status = 'Absent'
+                
+                self.db.update_attendance(
+                    session_id,
+                    student_id,
+                    data['presence_minutes'],
+                    data['presence_ratio'],
+                    status,
+                    data['first_seen'],
+                    data['last_seen']
+                )
+            
+            self.db.update_session_status(session_id, 'completed')
+            self.attendance_service.send_reports(session_id)
+            
+        except Exception as e:
+            print(f"[DAEMON] Error ending session {session_id}: {e}")
+        finally:
+            self.active_sessions.pop(session_id, None)
+            self.temporal_trackers.pop(session_id, None)
+            print(f"[DAEMON] Session {session_id} completed")
     
     def process_detections(self):
         if not self.active_sessions:

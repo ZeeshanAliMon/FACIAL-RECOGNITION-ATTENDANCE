@@ -70,7 +70,7 @@ class AttendanceSystemGUI:
 
         self.create_button(
             bg_label, "gui/images/exit.jpg",
-            "Exit", self.exit_app,
+            "Settings", self.settings,
             1020, 360
         )
 
@@ -112,6 +112,9 @@ class AttendanceSystemGUI:
     def open_sessions(self):
         win = Toplevel(self.root)
         SessionsPage(win)
+    def settings(self):
+        win = Toplevel(self.root)
+        SettingsPage(win)
 
     def exit_app(self):
         self.root.destroy()

@@ -2,8 +2,9 @@ from datetime import datetime, timedelta
 from collections import defaultdict
 
 class TemporalTracker:
-    def __init__(self, session_id, enrolled_student_ids, grace_period=1200):
+    def __init__(self, session_id, enrolled_student_ids, detection_interval=10, grace_period=1200):
         self.session_id = session_id
+        self.detection_interval = detection_interval
         self.grace_period = grace_period
         
         self.student_tracking = {
@@ -47,10 +48,14 @@ class TemporalTracker:
         if track['first_seen'] is None:
             return 0, 0.0
         
-        presence_minutes = track['present_intervals'] * (self.grace_period / 60)
-        presence_ratio = min(presence_minutes / session_duration_minutes, 1.0)
+        total = track['total_intervals']
+        if total == 0:
+            return 0, 0.0
+
+        presence_ratio = round(track['present_intervals'] / total, 3)
+        presence_minutes = int(presence_ratio * session_duration_minutes)
         
-        return int(presence_minutes), round(presence_ratio, 3)
+        return presence_minutes, presence_ratio
     
     def get_all_presence(self, session_duration_minutes):
         results = {}

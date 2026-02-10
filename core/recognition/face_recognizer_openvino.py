@@ -5,6 +5,36 @@ import os
 from openvino.runtime import Core
 from scipy.spatial.distance import cosine
 
+class FaceAligner:
+    def __init__(self, model_path="models/landmarks-regression-retail-0009.xml"):
+        core = Core()
+        model = core.read_model(model_path)
+        self.compiled = core.compile_model(model, "CPU")
+        self.output_layer = self.compiled.output(0)
+    
+    def get_angle(self, face_crop):
+        h, w = face_crop.shape[:2]
+        blob = cv2.resize(face_crop, (48, 48))
+        blob = blob.astype(np.float32) / 255.0
+        blob = blob.transpose(2, 0, 1)
+        blob = np.expand_dims(blob, axis=0)
+        
+        out = self.compiled([blob])[self.output_layer]
+        points = out.flatten()
+        
+        left_eye = (int(points[0] * w), int(points[1] * h))
+        right_eye = (int(points[2] * w), int(points[3] * h))
+        
+        dx = right_eye[0] - left_eye[0]
+        dy = right_eye[1] - left_eye[1]
+        return np.degrees(np.arctan2(dy, dx))
+    
+    def align(self, face_crop, angle):
+        h, w = face_crop.shape[:2]
+        M = cv2.getRotationMatrix2D((w // 2, h // 2), angle, 1.0)
+        return cv2.warpAffine(face_crop, M, (w, h))
+
+
 class FaceRecognizer:
     def __init__(self, model_xml="models/w600k_r50.xml", db_path="embeddings/buffalo_embeddings.pkl"):
         core = Core()
@@ -12,6 +42,9 @@ class FaceRecognizer:
         self.compiled = core.compile_model(model, "CPU")
         self.input_layer = self.compiled.input(0)
         self.output_layer = self.compiled.output(0)
+        
+        self.aligner = FaceAligner()
+        self.tilt_threshold = 10.0
         
         self.db_path = db_path
         self.embeddings_db = {}
@@ -35,25 +68,28 @@ class FaceRecognizer:
     def preprocess(self, face_crop):
         if face_crop.size == 0:
             return None
-        
         try:
             face = cv2.resize(face_crop, (112, 112))
             face = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
             face = face.astype(np.float32) / 255.0
-            
             mean = np.array([0.5, 0.5, 0.5])
             std = np.array([0.5, 0.5, 0.5])
             face = (face - mean) / std
-            
             face = face.transpose(2, 0, 1)
             face = np.expand_dims(face, axis=0)
-            
             return face
         except Exception as e:
             print(f"[ERROR] Preprocessing failed: {e}")
             return None
     
     def get_embedding(self, face_crop):
+        try:
+            angle = self.aligner.get_angle(face_crop)
+            if abs(angle) > self.tilt_threshold:
+                face_crop = self.aligner.align(face_crop, angle)
+        except:
+            pass
+        
         face = self.preprocess(face_crop)
         if face is None:
             return None
@@ -61,11 +97,9 @@ class FaceRecognizer:
         try:
             out = self.compiled([face])[self.output_layer]
             emb = out.flatten()
-            
             norm = np.linalg.norm(emb)
             if norm > 0:
                 emb = emb / norm
-            
             return emb
         except Exception as e:
             print(f"[ERROR] Embedding extraction failed: {e}")
@@ -74,7 +108,7 @@ class FaceRecognizer:
     def compare_embeddings(self, emb1, emb2):
         return cosine(emb1, emb2)
     
-    def recognize(self, face_crop, threshold=0.35):
+    def recognize(self, face_crop, threshold=0.50):
         if face_crop is None or face_crop.size == 0:
             return None, 1.0
         
@@ -91,7 +125,6 @@ class FaceRecognizer:
             
             for student_id, stored_emb in self.embeddings_db.items():
                 distance = self.compare_embeddings(query_emb, stored_emb)
-                
                 if distance < best_distance:
                     best_distance = distance
                     best_id = student_id
@@ -117,11 +150,25 @@ class FaceRecognizer:
             emb = self.get_embedding(face_crop)
             if emb is not None:
                 embeddings.append(emb)
+            
+            flipped = cv2.flip(face_crop, 1)
+            emb_flip = self.get_embedding(flipped)
+            if emb_flip is not None:
+                embeddings.append(emb_flip)
+            
+            for angle in [-15, 15]:
+                h, w = face_crop.shape[:2]
+                M = cv2.getRotationMatrix2D((w//2, h//2), angle, 1.0)
+                rotated = cv2.warpAffine(face_crop, M, (w, h))
+                emb_rot = self.get_embedding(rotated)
+                if emb_rot is not None:
+                    embeddings.append(emb_rot)
         
         if len(embeddings) == 0:
             return False
         
         avg_embedding = np.mean(embeddings, axis=0)
+        avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
         self.embeddings_db[student_id] = avg_embedding
         return True
     

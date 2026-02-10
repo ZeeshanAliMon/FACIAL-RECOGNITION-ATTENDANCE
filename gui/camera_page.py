@@ -7,6 +7,7 @@ from tkinter import ttk
 import cv2
 from PIL import Image, ImageTk
 import threading
+import numpy as np
 
 from core.camera.camera_manager import CameraManager
 from core.detection.person_tracker import PersonTracker
@@ -95,18 +96,19 @@ class CameraPage:
             
             if frame is None:
                 continue
-            frame = cv2.resize(frame,(400,400))
+            
+            frame = cv2.resize(frame, (400, 400))
             persons = self.person_tracker.track(frame)
             student_count = len(persons)
             
             for x1, y1, x2, y2, tid in persons:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            
             cv2.putText(frame, f"Students: {student_count}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
             
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             img = Image.fromarray(frame_rgb)
             img = img.resize((1260, 650))
-            cv2.imshow("image",img)
             imgtk = ImageTk.PhotoImage(image=img)
             
             self.video_frame.imgtk = imgtk

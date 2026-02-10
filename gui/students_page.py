@@ -34,7 +34,9 @@ class StudentsPage:
         Button(button_frame, text="Add Face Images", command=self.add_face_images, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Refresh", command=self.load_students, bg="#95a5a6", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Back", command=self.root.destroy, bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
-        
+        Button(button_frame, text="Delete Student", command=self.delete_student,
+       bg="#e74c3c", fg="white", width=15).pack(side=LEFT, padx=5)
+
         tree_frame = Frame(self.root)
         tree_frame.pack(fill=BOTH, expand=True, padx=10, pady=10)
         
@@ -158,6 +160,7 @@ class StudentsPage:
         
         Button(choice_window, text="Cancel", command=choice_window.destroy,
                bg="gray", fg="white", width=15).pack(pady=10)
+        
     
     def select_images_from_folder(self, student_id, student_name, parent_window):
         filepaths = filedialog.askopenfilenames(
@@ -212,7 +215,7 @@ class StudentsPage:
         capture_window.title(f"Capture Face - {student_name}")
         capture_window.geometry("800x700")
         
-        Label(capture_window, text=f"Capturing face images for {student_name}", 
+        Label(capture_window, text=f"Press space to capture", 
               font=("Arial", 14, "bold")).pack(pady=10)
         
         video_label = Label(capture_window, bg="black")
@@ -300,3 +303,40 @@ class StudentsPage:
         
         capture_window.bind('<Key>', on_key)
         update_frame()
+    def delete_student(self):
+        selection = self.tree.selection()
+
+        if not selection:
+            messagebox.showwarning("Warning", "Please select a student first!")
+            return
+        for student_id in selection:
+            student_id = int(student_id)
+            student = self.db.get_student(student_id=student_id)
+
+            if not student:
+                return
+
+            confirm = messagebox.askyesno(
+                "Confirm Delete",
+                f"Delete {student.student_name} permanently?\nThis cannot be undone."
+            )
+
+            if not confirm:
+                return
+
+            try:
+                # delete from DB
+                self.db.delete_student(student_id)
+
+                # remove embedding if exists
+                if student_id in self.recognizer.embeddings_db:
+                    del self.recognizer.embeddings_db[student_id]
+                    self.recognizer.save_embeddings()
+
+                messagebox.showinfo("Deleted", f"{student.student_name} deleted successfully!")
+                self.load_students()
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete student: {e}")
+
+

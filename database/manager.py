@@ -17,8 +17,7 @@ class DatabaseManager:
             student = Student(university_id=university_id, student_name=name, email=email)
             session.add(student)
             session.commit()
-            student_id = student.student_id
-            return student_id
+            return student.student_id
         except Exception as e:
             session.rollback()
             raise e
@@ -29,16 +28,25 @@ class DatabaseManager:
         session = self.get_session()
         try:
             if student_id:
-                return session.query(Student).filter_by(student_id=student_id).first()
+                student = session.query(Student).filter_by(student_id=student_id).first()
             elif university_id:
-                return session.query(Student).filter_by(university_id=university_id).first()
+                student = session.query(Student).filter_by(university_id=university_id).first()
+            else:
+                return None
+            
+            if student:
+                session.expunge(student)
+            return student
         finally:
             session.close()
     
     def get_all_students(self):
         session = self.get_session()
         try:
-            return session.query(Student).all()
+            students = session.query(Student).all()
+            for s in students:
+                session.expunge(s)
+            return students
         finally:
             session.close()
     
@@ -59,7 +67,10 @@ class DatabaseManager:
         session = self.get_session()
         try:
             enrollments = session.query(Enrollment).filter_by(section_id=section_id).all()
-            return [enrollment.student for enrollment in enrollments]
+            students = [enrollment.student for enrollment in enrollments]
+            for s in students:
+                session.expunge(s)
+            return students
         finally:
             session.close()
     
@@ -96,6 +107,8 @@ class DatabaseManager:
                 ClassSession.end_time >= current_time
             ).all()
             
+            for s in sessions:
+                session.expunge(s)
             return sessions
         finally:
             session.close()
@@ -196,13 +209,30 @@ class DatabaseManager:
     def get_classroom_by_id(self, classroom_id):
         session = self.get_session()
         try:
-            return session.query(Classroom).filter_by(classroom_id=classroom_id).first()
+            classroom = session.query(Classroom).filter_by(classroom_id=classroom_id).first()
+            if classroom:
+                session.expunge(classroom)
+            return classroom
         finally:
             session.close()
     
     def get_section_by_id(self, section_id):
         session = self.get_session()
         try:
-            return session.query(Section).filter_by(section_id=section_id).first()
+            section = session.query(Section).filter_by(section_id=section_id).first()
+            if section:
+                session.expunge(section)
+            return section
+        finally:
+            session.close()
+
+    def delete_student(self, student_id):
+        session = self.get_session()
+        try:
+            session.query(Student).filter_by(student_id=student_id).delete()
+            session.commit()
+        except Exception as e:
+            session.rollback()
+            raise e
         finally:
             session.close()

@@ -13,8 +13,9 @@ class IPCamera:
     def connect(self):
         if self.source == "0":
             self.source = 0
-        
-        self.cap = cv2.VideoCapture(self.source)
+            self.cap = cv2.VideoCapture(0,cv2.CAP_DSHOW)
+        else:
+            self.cap = cv2.VideoCapture(self.source)
         
         if not self.cap.isOpened():
             raise RuntimeError(f"Cannot connect to camera: {self.source}")

@@ -33,13 +33,11 @@ class Section(Base):
     course_id = Column(Integer, ForeignKey('courses.course_id', ondelete='CASCADE'), nullable=False)
     classroom_id = Column(Integer, ForeignKey('classrooms.classroom_id', ondelete='CASCADE'), nullable=False)
     section_number = Column(Integer, nullable=False)
-    schedule_type = Column(String, nullable=False)
     start_time = Column(String, nullable=False)
     duration_minutes = Column(Integer, nullable=False)
     created_at = Column(String, default=lambda: datetime.now().isoformat())
     
     __table_args__ = (
-        CheckConstraint("schedule_type IN ('STT', 'MW')", name='check_schedule_type'),
         UniqueConstraint('course_id', 'section_number', name='unique_course_section'),
     )
     

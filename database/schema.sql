@@ -1,6 +1,3 @@
--- Attendance System Database Schema
-
--- Classrooms
 CREATE TABLE IF NOT EXISTS classrooms (
     classroom_id INTEGER PRIMARY KEY AUTOINCREMENT,
     classroom_number TEXT UNIQUE NOT NULL,
@@ -9,7 +6,6 @@ CREATE TABLE IF NOT EXISTS classrooms (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
--- Courses
 CREATE TABLE IF NOT EXISTS courses (
     course_id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_code TEXT UNIQUE NOT NULL,
@@ -17,13 +13,11 @@ CREATE TABLE IF NOT EXISTS courses (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
--- Sections
 CREATE TABLE IF NOT EXISTS sections (
     section_id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id INTEGER NOT NULL,
     classroom_id INTEGER NOT NULL,
     section_number INTEGER NOT NULL,
-    schedule_type TEXT CHECK(schedule_type IN ('STT', 'MW')) NOT NULL,
     start_time TEXT NOT NULL,
     duration_minutes INTEGER NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -32,7 +26,6 @@ CREATE TABLE IF NOT EXISTS sections (
     UNIQUE(course_id, section_number)
 );
 
--- Students
 CREATE TABLE IF NOT EXISTS students (
     student_id INTEGER PRIMARY KEY AUTOINCREMENT,
     university_id TEXT UNIQUE NOT NULL,
@@ -41,7 +34,6 @@ CREATE TABLE IF NOT EXISTS students (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
--- Enrollments
 CREATE TABLE IF NOT EXISTS enrollments (
     enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,
     student_id INTEGER NOT NULL,
@@ -52,7 +44,6 @@ CREATE TABLE IF NOT EXISTS enrollments (
     UNIQUE(student_id, section_id)
 );
 
--- Class Sessions
 CREATE TABLE IF NOT EXISTS class_sessions (
     session_id INTEGER PRIMARY KEY AUTOINCREMENT,
     section_id INTEGER NOT NULL,
@@ -65,7 +56,6 @@ CREATE TABLE IF NOT EXISTS class_sessions (
     UNIQUE(section_id, session_date, start_time)
 );
 
--- Attendance
 CREATE TABLE IF NOT EXISTS attendance (
     attendance_id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id INTEGER NOT NULL,
@@ -81,7 +71,6 @@ CREATE TABLE IF NOT EXISTS attendance (
     UNIQUE(session_id, student_id)
 );
 
--- Face Embeddings
 CREATE TABLE IF NOT EXISTS face_embeddings (
     embedding_id INTEGER PRIMARY KEY AUTOINCREMENT,
     student_id INTEGER NOT NULL,
@@ -91,7 +80,6 @@ CREATE TABLE IF NOT EXISTS face_embeddings (
     FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
 );
 
--- Detection Logs
 CREATE TABLE IF NOT EXISTS detection_logs (
     log_id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id INTEGER NOT NULL,
@@ -103,7 +91,6 @@ CREATE TABLE IF NOT EXISTS detection_logs (
     FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE SET NULL
 );
 
--- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_enrollments_student ON enrollments(student_id);
 CREATE INDEX IF NOT EXISTS idx_enrollments_section ON enrollments(section_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_date ON class_sessions(session_date);

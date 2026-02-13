@@ -45,7 +45,7 @@ class AttendanceSystemGUI:
         )
 
         self.create_button(
-            bg_label, "gui/images/Students.jpg",
+            bg_label, "gui/images/students.png",
             "Students", self.open_students,
             100, 360
         )
@@ -63,13 +63,13 @@ class AttendanceSystemGUI:
         )
         
         self.create_button(
-            bg_label, "gui/images/exit.jpg",
+            bg_label, "gui/images/sessions.png",
             "Sessions", self.open_sessions,
             1020, 120
         )
 
         self.create_button(
-            bg_label, "gui/images/exit.jpg",
+            bg_label, "gui/images/settings.png",
             "Settings", self.settings,
             1020, 360
         )

@@ -26,7 +26,6 @@ def create_sample_data(session):
         course_id=course1.course_id,
         classroom_id=classroom1.classroom_id,
         section_number=1,
-        schedule_type="STT",
         start_time="08:00",
         duration_minutes=90
     )
@@ -35,7 +34,6 @@ def create_sample_data(session):
         course_id=course1.course_id,
         classroom_id=classroom2.classroom_id,
         section_number=2,
-        schedule_type="MW",
         start_time="10:00",
         duration_minutes=90
     )
@@ -44,7 +42,6 @@ def create_sample_data(session):
         course_id=course2.course_id,
         classroom_id=classroom1.classroom_id,
         section_number=1,
-        schedule_type="STT",
         start_time="13:00",
         duration_minutes=60
     )

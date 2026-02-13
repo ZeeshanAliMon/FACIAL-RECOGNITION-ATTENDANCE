@@ -28,6 +28,7 @@ class CoursesPage:
         Button(button_frame, text="Add Course", command=self.add_course, bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Add Section", command=self.add_section, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Enroll Students", command=self.enroll_students, bg="#e67e22", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Import Courses", command=self.import_courses, bg="#8e44ad", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Refresh", command=self.load_courses, bg="#95a5a6", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Back", command=self.root.destroy, bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
         
@@ -45,7 +46,7 @@ class CoursesPage:
         courses_scrollbar = Scrollbar(courses_tree_frame)
         courses_scrollbar.pack(side=RIGHT, fill=Y)
         
-        self.courses_tree = ttk.Treeview(courses_tree_frame, yscrollcommand=courses_scrollbar.set, 
+        self.courses_tree = ttk.Treeview(courses_tree_frame, yscrollcommand=courses_scrollbar.set,
                                         columns=("Code", "Name"), show="headings")
         self.courses_tree.pack(fill=BOTH, expand=True)
         self.courses_tree.bind('<<TreeviewSelect>>', self.on_course_select)
@@ -67,7 +68,7 @@ class CoursesPage:
         sections_scrollbar.pack(side=RIGHT, fill=Y)
         
         self.sections_tree = ttk.Treeview(sections_frame, yscrollcommand=sections_scrollbar.set,
-                                         columns=("Sec#", "Classroom", "Schedule", "Time", "Duration", "Enrolled"),
+                                         columns=("Sec#", "Classroom", "Time", "Duration", "Enrolled"),
                                          show="headings")
         self.sections_tree.pack(fill=BOTH, expand=True)
         self.sections_tree.bind('<<TreeviewSelect>>', self.on_section_select)
@@ -76,7 +77,6 @@ class CoursesPage:
         
         self.sections_tree.heading("Sec#", text="Section")
         self.sections_tree.heading("Classroom", text="Classroom")
-        self.sections_tree.heading("Schedule", text="Schedule")
         self.sections_tree.heading("Time", text="Start Time")
         self.sections_tree.heading("Duration", text="Duration (min)")
         self.sections_tree.heading("Enrolled", text="Enrolled Students")
@@ -112,7 +112,6 @@ class CoursesPage:
         try:
             from database.models import Course
             courses = session.query(Course).all()
-            
             for course in courses:
                 self.courses_tree.insert("", END, iid=course.course_id,
                                         values=(course.course_code, course.course_name))
@@ -123,14 +122,11 @@ class CoursesPage:
         selection = self.courses_tree.selection()
         if not selection:
             return
-        
-        course_id = int(selection[0])
-        self.load_sections(course_id)
+        self.load_sections(int(selection[0]))
     
     def load_sections(self, course_id):
         for item in self.sections_tree.get_children():
             self.sections_tree.delete(item)
-        
         for item in self.enrolled_tree.get_children():
             self.enrolled_tree.delete(item)
         
@@ -142,14 +138,11 @@ class CoursesPage:
             for section in sections:
                 classroom = session.query(Classroom).filter_by(classroom_id=section.classroom_id).first()
                 classroom_num = classroom.classroom_number if classroom else "N/A"
-                
                 enrolled_count = session.query(Enrollment).filter_by(section_id=section.section_id).count()
                 
-                self.sections_tree.insert("", END,
-                                         iid=section.section_id,
+                self.sections_tree.insert("", END, iid=section.section_id,
                                          values=(section.section_number,
                                                 classroom_num,
-                                                section.schedule_type,
                                                 section.start_time,
                                                 section.duration_minutes,
                                                 f"{enrolled_count} students"))
@@ -160,7 +153,6 @@ class CoursesPage:
         selection = self.sections_tree.selection()
         if not selection:
             return
-        
         self.current_section_id = int(selection[0])
         self.load_enrolled_students(self.current_section_id)
     
@@ -169,10 +161,8 @@ class CoursesPage:
             self.enrolled_tree.delete(item)
         
         enrolled = self.db.get_enrolled_students(section_id)
-        
         for student in enrolled:
-            self.enrolled_tree.insert("", END,
-                                     values=(student.university_id, student.student_name))
+            self.enrolled_tree.insert("", END, values=(student.university_id, student.student_name))
     
     def add_course(self):
         add_window = Toplevel(self.root)
@@ -193,11 +183,11 @@ class CoursesPage:
         name_entry.grid(row=1, column=1, padx=10, pady=10)
         
         def save():
-            code = code_entry.get()
-            name = name_entry.get()
+            code = code_entry.get().strip()
+            name = name_entry.get().strip()
             
             if not code or not name:
-                messagebox.showerror("Error", "All fields are required!")
+                messagebox.showerror("Error", "All fields are required!", parent=add_window)
                 return
             
             try:
@@ -208,14 +198,15 @@ class CoursesPage:
                 session.commit()
                 session.close()
                 
-                messagebox.showinfo("Success", "Course added successfully!")
-                add_window.destroy()
+                messagebox.showinfo("Success", "Course added!", parent=add_window)
+                code_entry.delete(0, END)
+                name_entry.delete(0, END)
                 self.load_courses()
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to add course: {e}")
+                messagebox.showerror("Error", f"Failed: {e}", parent=add_window)
         
         Button(add_window, text="Save", command=save, bg="#27ae60", fg="white", width=15).pack(pady=10)
-        Button(add_window, text="Cancel", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+        Button(add_window, text="Close", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
     
     def add_section(self):
         selection = self.courses_tree.selection()
@@ -227,7 +218,7 @@ class CoursesPage:
         
         add_window = Toplevel(self.root)
         add_window.title("Add New Section")
-        add_window.geometry("450x450")
+        add_window.geometry("450x380")
         
         Label(add_window, text="Add New Section", font=("Arial", 14, "bold")).pack(pady=10)
         
@@ -241,32 +232,26 @@ class CoursesPage:
         Label(frame, text="Classroom:").grid(row=1, column=0, sticky=W, padx=10, pady=10)
         classroom_var = StringVar()
         classrooms = self.get_classrooms()
-        classroom_combo = ttk.Combobox(frame, textvariable=classroom_var, values=classrooms, width=28)
-        classroom_combo.grid(row=1, column=1, padx=10, pady=10)
+        ttk.Combobox(frame, textvariable=classroom_var, values=classrooms, width=28).grid(row=1, column=1, padx=10, pady=10)
         
-        Label(frame, text="Schedule Type:").grid(row=2, column=0, sticky=W, padx=10, pady=10)
-        schedule_var = StringVar(value="STT")
-        ttk.Combobox(frame, textvariable=schedule_var, values=["STT", "MW"], width=28).grid(row=2, column=1, padx=10, pady=10)
-        
-        Label(frame, text="Start Time (HH:MM):").grid(row=3, column=0, sticky=W, padx=10, pady=10)
+        Label(frame, text="Start Time (HH:MM):").grid(row=2, column=0, sticky=W, padx=10, pady=10)
         time_entry = Entry(frame, width=30)
         time_entry.insert(0, "08:00")
-        time_entry.grid(row=3, column=1, padx=10, pady=10)
+        time_entry.grid(row=2, column=1, padx=10, pady=10)
         
-        Label(frame, text="Duration (minutes):").grid(row=4, column=0, sticky=W, padx=10, pady=10)
+        Label(frame, text="Duration (minutes):").grid(row=3, column=0, sticky=W, padx=10, pady=10)
         duration_entry = Entry(frame, width=30)
         duration_entry.insert(0, "90")
-        duration_entry.grid(row=4, column=1, padx=10, pady=10)
+        duration_entry.grid(row=3, column=1, padx=10, pady=10)
         
         def save():
-            section_num = section_entry.get()
+            section_num = section_entry.get().strip()
             classroom = classroom_var.get()
-            schedule = schedule_var.get()
-            time = time_entry.get()
-            duration = duration_entry.get()
+            time = time_entry.get().strip()
+            duration = duration_entry.get().strip()
             
             if not section_num or not classroom or not time or not duration:
-                messagebox.showerror("Error", "All fields are required!")
+                messagebox.showerror("Error", "All fields are required!", parent=add_window)
                 return
             
             try:
@@ -278,7 +263,6 @@ class CoursesPage:
                     course_id=course_id,
                     classroom_id=classroom_id,
                     section_number=int(section_num),
-                    schedule_type=schedule,
                     start_time=time,
                     duration_minutes=int(duration)
                 )
@@ -286,14 +270,57 @@ class CoursesPage:
                 session.commit()
                 session.close()
                 
-                messagebox.showinfo("Success", "Section added successfully!")
-                add_window.destroy()
+                messagebox.showinfo("Success", "Section added!", parent=add_window)
+                section_entry.delete(0, END)
                 self.load_sections(course_id)
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to add section: {e}")
+                messagebox.showerror("Error", f"Failed: {e}", parent=add_window)
         
         Button(add_window, text="Save", command=save, bg="#27ae60", fg="white", width=15).pack(pady=10)
-        Button(add_window, text="Cancel", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+        Button(add_window, text="Close", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+    
+    def import_courses(self):
+        from tkinter import filedialog
+        import pandas as pd
+        
+        filepath = filedialog.askopenfilename(
+            title="Select file",
+            filetypes=[("Excel files", "*.xlsx"), ("CSV files", "*.csv")]
+        )
+        
+        if not filepath:
+            return
+        
+        try:
+            df = pd.read_csv(filepath) if filepath.endswith('.csv') else pd.read_excel(filepath)
+            df.columns = df.columns.str.lower()
+            
+            if 'course_code' not in df.columns or 'course_name' not in df.columns:
+                messagebox.showerror("Error", "File must have: course_code, course_name")
+                return
+            
+            success = skipped = 0
+            session = self.db.get_session()
+            from database.models import Course
+            
+            for _, row in df.iterrows():
+                try:
+                    course = Course(
+                        course_code=str(row['course_code']).strip(),
+                        course_name=str(row['course_name']).strip()
+                    )
+                    session.add(course)
+                    session.commit()
+                    success += 1
+                except Exception:
+                    session.rollback()
+                    skipped += 1
+            
+            session.close()
+            messagebox.showinfo("Done", f"Imported: {success} | Skipped: {skipped}")
+            self.load_courses()
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed: {e}")
     
     def enroll_students(self):
         if not self.current_section_id:
@@ -321,7 +348,6 @@ class CoursesPage:
                                     columns=("ID", "Name", "Status"), show="headings",
                                     selectmode='extended')
         student_tree.pack(fill=BOTH, expand=True)
-        
         scrollbar.config(command=student_tree.yview)
         
         student_tree.heading("ID", text="University ID")
@@ -336,11 +362,9 @@ class CoursesPage:
         all_students = self.db.get_all_students()
         
         for student in all_students:
-            status = "✓ Enrolled" if student.student_id in enrolled_ids else "Not Enrolled"
+            status = "✔ Enrolled" if student.student_id in enrolled_ids else "Not Enrolled"
             tag = 'enrolled' if student.student_id in enrolled_ids else 'not_enrolled'
-            
-            student_tree.insert("", END,
-                              iid=student.student_id,
+            student_tree.insert("", END, iid=student.student_id,
                               values=(student.university_id, student.student_name, status),
                               tags=(tag,))
         
@@ -353,51 +377,41 @@ class CoursesPage:
         def enroll_selected():
             selection = student_tree.selection()
             if not selection:
-                messagebox.showwarning("Warning", "Please select students to enroll!")
+                messagebox.showwarning("Warning", "Please select students!", parent=enroll_window)
                 return
             
-            enrolled_count = 0
-            already_enrolled = 0
-            
+            enrolled_count = skipped = 0
             for student_id in selection:
-                student_id = int(student_id)
                 try:
-                    self.db.enroll_student(student_id, self.current_section_id)
+                    self.db.enroll_student(int(student_id), self.current_section_id)
                     enrolled_count += 1
-                except:
-                    already_enrolled += 1
+                except Exception:
+                    skipped += 1
             
-            messagebox.showinfo("Success", 
-                f"Enrolled {enrolled_count} students!\n"
-                f"{already_enrolled} were already enrolled.")
-            
+            messagebox.showinfo("Success", f"Enrolled: {enrolled_count} | Already enrolled: {skipped}", parent=enroll_window)
             enroll_window.destroy()
             self.load_sections(self.courses_tree.selection()[0])
             self.load_enrolled_students(self.current_section_id)
         
         def enroll_all():
             not_enrolled = [s.student_id for s in all_students if s.student_id not in enrolled_ids]
-            
             if not not_enrolled:
-                messagebox.showinfo("Info", "All students are already enrolled!")
+                messagebox.showinfo("Info", "All students already enrolled!", parent=enroll_window)
                 return
             
-            confirm = messagebox.askyesno("Confirm", 
-                f"Enroll all {len(not_enrolled)} not-enrolled students?")
-            
-            if confirm:
+            if messagebox.askyesno("Confirm", f"Enroll all {len(not_enrolled)} students?", parent=enroll_window):
                 for student_id in not_enrolled:
                     try:
                         self.db.enroll_student(student_id, self.current_section_id)
-                    except:
+                    except Exception:
                         pass
                 
-                messagebox.showinfo("Success", f"Enrolled {len(not_enrolled)} students!")
+                messagebox.showinfo("Success", f"Enrolled {len(not_enrolled)} students!", parent=enroll_window)
                 enroll_window.destroy()
                 self.load_sections(self.courses_tree.selection()[0])
                 self.load_enrolled_students(self.current_section_id)
         
-        Button(button_frame, text="Enroll Selected", command=enroll_selected, 
+        Button(button_frame, text="Enroll Selected", command=enroll_selected,
                bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Enroll All", command=enroll_all,
                bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)

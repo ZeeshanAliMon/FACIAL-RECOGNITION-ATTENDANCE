@@ -9,6 +9,7 @@ import cv2
 from PIL import Image, ImageTk
 from core.detection.face_detector import FaceDetector
 from core.recognition.face_recognizer_openvino import FaceRecognizer
+import pandas as pd
 
 class StudentsPage:
     def __init__(self, root):
@@ -31,11 +32,11 @@ class StudentsPage:
         button_frame.pack(fill=X, padx=10, pady=5)
         
         Button(button_frame, text="Add Student", command=self.add_student, bg="#27ae60", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Import from File", command=self.import_students, bg="#8e44ad", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Add Face Images", command=self.add_face_images, bg="#3498db", fg="white", width=15).pack(side=LEFT, padx=5)
+        Button(button_frame, text="Delete Selected", command=self.delete_student, bg="#e74c3c", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Refresh", command=self.load_students, bg="#95a5a6", fg="white", width=15).pack(side=LEFT, padx=5)
         Button(button_frame, text="Back", command=self.root.destroy, bg="gray", fg="white", width=15).pack(side=LEFT, padx=5)
-        Button(button_frame, text="Delete Student", command=self.delete_student,
-       bg="#e74c3c", fg="white", width=15).pack(side=LEFT, padx=5)
 
         tree_frame = Frame(self.root)
         tree_frame.pack(fill=BOTH, expand=True, padx=10, pady=10)
@@ -43,7 +44,9 @@ class StudentsPage:
         scrollbar = Scrollbar(tree_frame)
         scrollbar.pack(side=RIGHT, fill=Y)
         
-        self.tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set, columns=("ID", "Name", "Email", "Embeddings"), show="headings")
+        self.tree = ttk.Treeview(tree_frame, yscrollcommand=scrollbar.set,
+                                  columns=("ID", "Name", "Email", "Embeddings"),
+                                  show="headings", selectmode="extended")
         self.tree.pack(fill=BOTH, expand=True)
         
         scrollbar.config(command=self.tree.yview)
@@ -69,10 +72,10 @@ class StudentsPage:
         
         for student in students:
             has_embedding = student.student_id in self.recognizer.embeddings_db
-            status = "✓ Yes" if has_embedding else "✗ No"
+            status = "✔ Yes" if has_embedding else "✘ No"
             tag = 'has_face' if has_embedding else 'no_face'
             
-            self.tree.insert("", END, 
+            self.tree.insert("", END,
                            iid=student.student_id,
                            values=(student.university_id, student.student_name, student.email or "N/A", status),
                            tags=(tag,))
@@ -100,32 +103,74 @@ class StudentsPage:
         email_entry.grid(row=2, column=1, padx=10, pady=10)
         
         def save():
-            uni_id = uni_id_entry.get()
-            name = name_entry.get()
-            email = email_entry.get()
+            uni_id = uni_id_entry.get().strip()
+            name = name_entry.get().strip()
+            email = email_entry.get().strip()
             
             if not uni_id or not name:
-                messagebox.showerror("Error", "University ID and Name are required!")
+                messagebox.showerror("Error", "University ID and Name are required!", parent=add_window)
                 return
             
             try:
                 student_id = self.db.add_student(uni_id, name, email if email else None)
-                add_window.destroy()
-                
-                response = messagebox.askyesno(
-                    "Student Added", 
-                    f"{name} added successfully!\n\nDo you want to add face images now?\n(Required for attendance recognition)"
-                )
-                
-                if response:
-                    self.add_face_images_for_student(student_id, name)
-                
+                messagebox.showinfo("Success", f"{name} added successfully!", parent=add_window)
+                uni_id_entry.delete(0, END)
+                name_entry.delete(0, END)
+                email_entry.delete(0, END)
                 self.load_students()
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to add student: {e}")
+                messagebox.showerror("Error", f"Failed to add student: {e}", parent=add_window)
         
         Button(add_window, text="Save", command=save, bg="#27ae60", fg="white", width=15).pack(pady=10)
-        Button(add_window, text="Cancel", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+        Button(add_window, text="Close", command=add_window.destroy, bg="gray", fg="white", width=15).pack()
+    
+    def import_students(self):
+        filepath = filedialog.askopenfilename(
+            title="Select file",
+            filetypes=[("Excel files", "*.xlsx"), ("CSV files", "*.csv"), ("All files", "*.*")]
+        )
+        
+        if not filepath:
+            return
+        
+        try:
+            if filepath.endswith('.csv'):
+                df = pd.read_csv(filepath)
+            else:
+                df = pd.read_excel(filepath)
+            
+            required_cols = {'university_id', 'student_name'}
+            if not required_cols.issubset(set(df.columns.str.lower())):
+                messagebox.showerror("Error", 
+                    "File must have columns: university_id, student_name\n"
+                    "Optional: email")
+                return
+            
+            df.columns = df.columns.str.lower()
+            
+            success = 0
+            failed = 0
+            skipped = 0
+            
+            for _, row in df.iterrows():
+                try:
+                    email = row.get('email', None)
+                    if pd.isna(email):
+                        email = None
+                    self.db.add_student(
+                        str(row['university_id']).strip(),
+                        str(row['student_name']).strip(),
+                        email
+                    )
+                    success += 1
+                except Exception:
+                    skipped += 1
+            
+            messagebox.showinfo("Import Complete",
+                f"Imported: {success}\nSkipped (duplicate): {skipped}\nFailed: {failed}")
+            self.load_students()
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to read file: {e}")
     
     def add_face_images(self):
         selection = self.tree.selection()
@@ -147,20 +192,18 @@ class StudentsPage:
         choice_window.geometry("400x250")
         
         Label(choice_window, text=f"Add Face Images for {student_name}", font=("Arial", 14, "bold")).pack(pady=20)
-        
         Label(choice_window, text="Choose method:", font=("Arial", 12)).pack(pady=10)
         
-        Button(choice_window, text="📁 Select Images from Folder", 
+        Button(choice_window, text="Select Images from Folder",
                command=lambda: self.select_images_from_folder(student_id, student_name, choice_window),
                bg="#3498db", fg="white", width=30, height=2).pack(pady=10)
         
-        Button(choice_window, text="📷 Capture from Webcam",
+        Button(choice_window, text="Capture from Webcam",
                command=lambda: self.capture_from_webcam(student_id, student_name, choice_window),
                bg="#27ae60", fg="white", width=30, height=2).pack(pady=10)
         
         Button(choice_window, text="Cancel", command=choice_window.destroy,
                bg="gray", fg="white", width=15).pack(pady=10)
-        
     
     def select_images_from_folder(self, student_id, student_name, parent_window):
         filepaths = filedialog.askopenfilenames(
@@ -192,8 +235,9 @@ class StudentsPage:
                 continue
             
             embedding = self.recognizer.get_embedding(face_crop)
-            embeddings.append(embedding)
-            valid_count += 1
+            if embedding is not None:
+                embeddings.append(embedding)
+                valid_count += 1
         
         if valid_count == 0:
             messagebox.showerror("Error", "No valid faces found in selected images!")
@@ -201,6 +245,7 @@ class StudentsPage:
         
         import numpy as np
         avg_embedding = np.mean(embeddings, axis=0)
+        avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
         
         self.recognizer.embeddings_db[student_id] = avg_embedding
         self.recognizer.save_embeddings()
@@ -215,21 +260,14 @@ class StudentsPage:
         capture_window.title(f"Capture Face - {student_name}")
         capture_window.geometry("800x700")
         
-        Label(capture_window, text=f"Press space to capture", 
+        Label(capture_window, text="Press SPACE to capture | ESC to finish",
               font=("Arial", 14, "bold")).pack(pady=10)
         
         video_label = Label(capture_window, bg="black")
         video_label.pack(fill=BOTH, expand=True, padx=10, pady=10)
         
-        info_frame = Frame(capture_window)
-        info_frame.pack(fill=X, padx=10, pady=10)
-        
-        captured_label = Label(info_frame, text="Captured: 0/10", font=("Arial", 12, "bold"))
+        captured_label = Label(capture_window, text="Captured: 0/10", font=("Arial", 12, "bold"))
         captured_label.pack()
-        
-        instruction_label = Label(info_frame, text="Press SPACE to capture, ESC to finish", 
-                                 font=("Arial", 10))
-        instruction_label.pack()
         
         cap = cv2.VideoCapture(0)
         embeddings = []
@@ -244,7 +282,6 @@ class StudentsPage:
                 return
             
             faces = self.face_detector.detect(frame)
-            
             for x1, y1, x2, y2 in faces:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
             
@@ -273,12 +310,13 @@ class StudentsPage:
                 
                 if face_crop.size > 0:
                     embedding = self.recognizer.get_embedding(face_crop)
-                    embeddings.append(embedding)
-                    captured_count[0] += 1
-                    captured_label.config(text=f"Captured: {captured_count[0]}/10")
-                    
-                    if captured_count[0] >= 10:
-                        finish_capture()
+                    if embedding is not None:
+                        embeddings.append(embedding)
+                        captured_count[0] += 1
+                        captured_label.config(text=f"Captured: {captured_count[0]}/10")
+                        
+                        if captured_count[0] >= 10:
+                            finish_capture()
             
             elif event.keysym == 'Escape':
                 finish_capture()
@@ -293,6 +331,7 @@ class StudentsPage:
             
             import numpy as np
             avg_embedding = np.mean(embeddings, axis=0)
+            avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
             
             self.recognizer.embeddings_db[student_id] = avg_embedding
             self.recognizer.save_embeddings()
@@ -303,40 +342,40 @@ class StudentsPage:
         
         capture_window.bind('<Key>', on_key)
         update_frame()
+    
     def delete_student(self):
         selection = self.tree.selection()
-
+        
         if not selection:
-            messagebox.showwarning("Warning", "Please select a student first!")
+            messagebox.showwarning("Warning", "Please select at least one student!")
             return
+        
+        count = len(selection)
+        confirm = messagebox.askyesno(
+            "Confirm Delete",
+            f"Delete {count} student(s) permanently?\nThis cannot be undone."
+        )
+        
+        if not confirm:
+            return
+        
+        deleted = 0
+        failed = 0
+        
         for student_id in selection:
             student_id = int(student_id)
-            student = self.db.get_student(student_id=student_id)
-
-            if not student:
-                return
-
-            confirm = messagebox.askyesno(
-                "Confirm Delete",
-                f"Delete {student.student_name} permanently?\nThis cannot be undone."
-            )
-
-            if not confirm:
-                return
-
             try:
-                # delete from DB
                 self.db.delete_student(student_id)
-
-                # remove embedding if exists
+                
                 if student_id in self.recognizer.embeddings_db:
                     del self.recognizer.embeddings_db[student_id]
-                    self.recognizer.save_embeddings()
-
-                messagebox.showinfo("Deleted", f"{student.student_name} deleted successfully!")
-                self.load_students()
-
+                
+                deleted += 1
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete student: {e}")
-
-
+                failed += 1
+        
+        if deleted > 0:
+            self.recognizer.save_embeddings()
+        
+        messagebox.showinfo("Done", f"Deleted: {deleted} | Failed: {failed}")
+        self.load_students()

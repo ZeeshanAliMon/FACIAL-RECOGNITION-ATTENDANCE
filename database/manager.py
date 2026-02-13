@@ -64,12 +64,23 @@ class DatabaseManager:
             session.close()
     
     def get_enrolled_students(self, section_id):
+        
+           
         session = self.get_session()
         try:
-            enrollments = session.query(Enrollment).filter_by(section_id=section_id).all()
-            students = [enrollment.student for enrollment in enrollments]
-            for s in students:
-                session.expunge(s)
+            from sqlalchemy.orm import joinedload
+            
+            enrollments = session.query(Enrollment)\
+                .options(joinedload(Enrollment.student))\
+                .filter_by(section_id=section_id)\
+                .all()
+            
+            students = []
+            for enrollment in enrollments:
+                if enrollment.student:
+                    session.expunge(enrollment.student)
+                    students.append(enrollment.student)
+            
             return students
         finally:
             session.close()

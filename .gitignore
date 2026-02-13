@@ -10,6 +10,7 @@ env/
 *.egg-info/
 dist/
 build/
+.bat
 
 # Database
 *.db
@@ -46,6 +47,13 @@ reports/
 /scripts
 Dataset/
 videos/
-*.mp4
+*mp4
 /scripts
 /images
+
+file_list.txt
+testing.py
+extra.py
+/tests
+tests/
+extra/

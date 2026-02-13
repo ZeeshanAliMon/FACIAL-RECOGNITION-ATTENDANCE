@@ -19,7 +19,7 @@ print("Opening webcam... Press ESC to quit")
 
 i = 0
 persons = []
-faces = {}   # ← FIX: use dict
+faces = {}   
 
 while True:
     i += 1
@@ -33,7 +33,7 @@ while True:
 
     if i % 4 == 0:
         persons = person_tracker.track(frame)
-        faces.clear()   # ← reset faces per tracking cycle
+        faces.clear()  
 
     for x1, y1, x2, y2, tid in persons:
         cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
@@ -59,11 +59,14 @@ while True:
             face_crop = person_crop[fy1:fy2, fx1:fx2]
 
             if face_crop.size > 0:
-                student_id, conf = recognizer.recognize(face_crop)
+                student_id, conf,scores = recognizer.recognize(face_crop)
                 st = db.get_student(student_id=student_id) if student_id else None
-
+                for score in scores:
+                    student = db.get_student(student_id=score[0])
+                    print(student.student_name,score[1])
+                print("")
                 name = f"{st.student_name} {conf:.2f}" if st else "Unknown"
-
+                print
                 cv2.putText(
                     frame,
                     name,

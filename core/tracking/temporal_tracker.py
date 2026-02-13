@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
-from collections import defaultdict
+from datetime import datetime
 
 class TemporalTracker:
     def __init__(self, session_id, enrolled_student_ids, detection_interval=10, grace_period=1200):
         self.session_id = session_id
         self.detection_interval = detection_interval
         self.grace_period = grace_period
+        self.start_time = datetime.now()
         
         self.student_tracking = {
             student_id: {
@@ -19,27 +19,21 @@ class TemporalTracker:
         }
     
     def update(self, detections, timestamp):
-        detected_ids = set()
-        
         for student_id, confidence in detections:
             if student_id in self.student_tracking:
-                detected_ids.add(student_id)
                 track = self.student_tracking[student_id]
                 
                 if track['first_seen'] is None:
                     track['first_seen'] = timestamp
                 
                 track['last_seen'] = timestamp
-                track['detections'].append({
-                    'timestamp': timestamp,
-                    'confidence': confidence
-                })
+                track['detections'].append({'timestamp': timestamp, 'confidence': confidence})
                 track['present_intervals'] += 1
         
         for student_id in self.student_tracking:
             self.student_tracking[student_id]['total_intervals'] += 1
     
-    def calculate_presence(self, student_id, session_duration_minutes):
+    def calculate_presence(self, student_id):
         if student_id not in self.student_tracking:
             return 0, 0.0
         
@@ -51,16 +45,17 @@ class TemporalTracker:
         total = track['total_intervals']
         if total == 0:
             return 0, 0.0
-
+        
         presence_ratio = round(track['present_intervals'] / total, 3)
-        presence_minutes = int(presence_ratio * session_duration_minutes)
+        elapsed_minutes = (datetime.now() - self.start_time).total_seconds() / 60
+        presence_minutes = int(presence_ratio * elapsed_minutes)
         
         return presence_minutes, presence_ratio
     
-    def get_all_presence(self, session_duration_minutes):
+    def get_all_presence(self, session_duration_minutes=None):
         results = {}
         for student_id in self.student_tracking:
-            minutes, ratio = self.calculate_presence(student_id, session_duration_minutes)
+            minutes, ratio = self.calculate_presence(student_id)
             results[student_id] = {
                 'presence_minutes': minutes,
                 'presence_ratio': ratio,

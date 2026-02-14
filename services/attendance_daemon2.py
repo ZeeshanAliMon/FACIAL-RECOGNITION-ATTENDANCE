@@ -140,7 +140,7 @@ class AttendanceDaemon:
         active_snapshot = list(self.active_sessions.items())
         
         for session_id, session in active_snapshot:
-            if session_id not in self.active_sessions:  # <- ONLY NEW LINE
+            if session_id not in self.active_sessions:  
                 continue
             
             try:

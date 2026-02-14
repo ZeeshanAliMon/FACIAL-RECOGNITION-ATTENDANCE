@@ -6,6 +6,7 @@ from tkinter import *
 from tkinter import ttk, messagebox, filedialog
 from database.manager import DatabaseManager
 import cv2
+import numpy as np
 from PIL import Image, ImageTk
 from core.detection.face_detector import FaceDetector
 from core.recognition.face_recognizer_openvino import FaceRecognizer
@@ -258,89 +259,242 @@ class StudentsPage:
         
         capture_window = Toplevel(self.root)
         capture_window.title(f"Capture Face - {student_name}")
-        capture_window.geometry("800x700")
+        capture_window.geometry("900x750")
         
-        Label(capture_window, text="Press SPACE to capture | ESC to finish",
-              font=("Arial", 14, "bold")).pack(pady=10)
+        # Header with instructions
+        header = Label(capture_window, 
+                    text=f"Capturing faces for: {student_name}", 
+                    font=("Arial", 16, "bold"),
+                    bg="#3498db", fg="white")
+        header.pack(fill=X, pady=5)
         
+        instructions = Label(capture_window,
+                            text="Look at camera | Press SPACE to capture | ESC to finish",
+                            font=("Arial", 12),
+                            bg="#ecf0f1")
+        instructions.pack(fill=X, pady=5)
+        
+        # Video display
         video_label = Label(capture_window, bg="black")
         video_label.pack(fill=BOTH, expand=True, padx=10, pady=10)
         
-        captured_label = Label(capture_window, text="Captured: 0/10", font=("Arial", 12, "bold"))
-        captured_label.pack()
+        # Status bar
+        status_frame = Frame(capture_window, bg="#ecf0f1")
+        status_frame.pack(fill=X, padx=10, pady=5)
         
-        cap = cv2.VideoCapture(0)
+        captured_label = Label(status_frame, 
+                            text="Captured: 0/15", 
+                            font=("Arial", 14, "bold"),
+                            bg="#ecf0f1")
+        captured_label.pack(side=LEFT, padx=10)
+        
+        quality_label = Label(status_frame,
+                            text="Quality: --",
+                            font=("Arial", 12),
+                            bg="#ecf0f1")
+        quality_label.pack(side=LEFT, padx=10)
+        
+        # Progress bar
+        from tkinter import ttk
+        progress = ttk.Progressbar(capture_window, length=880, mode='determinate', maximum=15)
+        progress.pack(padx=10, pady=5)
+        
+        cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        
         embeddings = []
         captured_count = [0]
+        target_count = 15
+        
+        quality_status = [""]  # For displaying quality feedback
         
         def update_frame():
-            if captured_count[0] >= 10:
+            if captured_count[0] >= target_count:
                 return
             
             ret, frame = cap.read()
             if not ret:
                 return
             
+            # Detect faces
             faces = self.face_detector.detect(frame)
-            for x1, y1, x2, y2 in faces:
-                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
             
-            cv2.putText(frame, f"Captured: {captured_count[0]}/10", (20, 40),
-                       cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
+            # Quality checks
+            h_frame, w_frame = frame.shape[:2]
+            quality_ok = False
+            quality_msg = ""
             
+            if not faces:
+                quality_msg = "No face detected"
+                color = (0, 0, 255)
+            else:
+                x1, y1, x2, y2 = faces[0]
+                
+                # Calculate face metrics
+                face_width = x2 - x1
+                face_height = y2 - y1
+                face_area = face_width * face_height
+                frame_area = w_frame * h_frame
+                face_ratio = face_area / frame_area
+                
+                face_center_x = (x1 + x2) / 2
+                face_center_y = (y1 + y2) / 2
+                frame_center_x = w_frame / 2
+                frame_center_y = h_frame / 2
+                
+                offset_x = abs(face_center_x - frame_center_x)
+                offset_y = abs(face_center_y - frame_center_y)
+                
+                # Quality criteria
+                size_ok = face_width > w_frame * 0.20  # Face at least 20% of frame width
+                centered_x = offset_x < w_frame * 0.25
+                centered_y = offset_y < h_frame * 0.25
+                not_too_close = face_width < w_frame * 0.70  # Not too close
+                
+                # Check all criteria
+                if not size_ok:
+                    quality_msg = "TOO FAR - Move closer"
+                    color = (0, 0, 255)
+                elif not not_too_close:
+                    quality_msg = "TOO CLOSE - Move back"
+                    color = (0, 0, 255)
+                elif not centered_x:
+                    quality_msg = "CENTER YOUR FACE (left/right)"
+                    color = (255, 165, 0)
+                elif not centered_y:
+                    quality_msg = "CENTER YOUR FACE (up/down)"
+                    color = (255, 165, 0)
+                else:
+                    quality_msg = "GOOD - Press SPACE"
+                    color = (0, 255, 0)
+                    quality_ok = True
+                
+                # Draw face box
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3)
+                
+                # Draw center guides
+                cv2.line(frame, (int(frame_center_x), 0), 
+                        (int(frame_center_x), h_frame), (255, 255, 255), 1)
+                cv2.line(frame, (0, int(frame_center_y)), 
+                        (w_frame, int(frame_center_y)), (255, 255, 255), 1)
+            
+            # Display quality message
+            quality_status[0] = quality_msg
+            quality_label.config(
+                text=f"Quality: {quality_msg}",
+                fg="green" if quality_ok else "red"
+            )
+            
+            # Draw on frame
+            cv2.putText(frame, quality_msg, (20, 50),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.2, color, 3)
+            
+            cv2.putText(frame, f"Captured: {captured_count[0]}/{target_count}", 
+                    (20, h_frame - 20),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
+            
+            # Convert and display
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             img = Image.fromarray(frame_rgb)
-            img = img.resize((780, 580))
+            img = img.resize((880, 580))
             imgtk = ImageTk.PhotoImage(image=img)
             
             video_label.imgtk = imgtk
             video_label.configure(image=imgtk)
             
+            # Store for capture
             capture_window.frame = frame
             capture_window.faces = faces
+            capture_window.quality_ok = quality_ok
             
-            if captured_count[0] < 10:
+            if captured_count[0] < target_count:
                 capture_window.after(30, update_frame)
         
         def on_key(event):
-            if event.keysym == 'space' and hasattr(capture_window, 'faces') and capture_window.faces:
-                frame = capture_window.frame
-                x1, y1, x2, y2 = capture_window.faces[0]
-                face_crop = frame[y1:y2, x1:x2]
+            if event.keysym == 'space':
+                # Check if we have a good quality face
+                if not hasattr(capture_window, 'quality_ok') or not capture_window.quality_ok:
+                    messagebox.showwarning("Poor Quality", 
+                                        f"Cannot capture: {quality_status[0]}\n\n"
+                                        "Please adjust your position.",
+                                        parent=capture_window)
+                    return
                 
-                if face_crop.size > 0:
-                    embedding = self.recognizer.get_embedding(face_crop)
-                    if embedding is not None:
-                        embeddings.append(embedding)
-                        captured_count[0] += 1
-                        captured_label.config(text=f"Captured: {captured_count[0]}/10")
+                if hasattr(capture_window, 'faces') and capture_window.faces:
+                    frame = capture_window.frame
+                    x1, y1, x2, y2 = capture_window.faces[0]
+                    
+                    face_crop = frame[y1:y2, x1:x2]
+                    
+                    if face_crop.size > 0:
+                        # Get embedding
+                        embedding = self.recognizer.get_embedding(face_crop)
                         
-                        if captured_count[0] >= 10:
-                            finish_capture()
+                        if embedding is not None:
+                            # Verify embedding quality (self-consistency check)
+                            norm = np.linalg.norm(embedding)
+                            if norm > 0.9 and norm < 1.1:  # Should be ~1.0 after L2 normalization
+                                embeddings.append(embedding)
+                                captured_count[0] += 1
+                                
+                                # Update UI
+                                captured_label.config(text=f"Captured: {captured_count[0]}/{target_count}")
+                                progress['value'] = captured_count[0]
+                                
+                                # Flash green
+                                video_label.config(bg="green")
+                                capture_window.after(100, lambda: video_label.config(bg="black"))
+                                
+                                if captured_count[0] >= target_count:
+                                    capture_window.after(500, finish_capture)
+                            else:
+                                messagebox.showwarning("Poor Quality",
+                                                    "Embedding quality check failed. Try again.",
+                                                    parent=capture_window)
+                        else:
+                            messagebox.showwarning("Error",
+                                                "Failed to extract embedding. Try again.",
+                                                parent=capture_window)
             
             elif event.keysym == 'Escape':
-                finish_capture()
+                if captured_count[0] > 0:
+                    finish_capture()
+                else:
+                    cap.release()
+                    capture_window.destroy()
         
         def finish_capture():
             cap.release()
             
-            if len(embeddings) == 0:
-                messagebox.showwarning("Warning", "No images captured!")
+            if len(embeddings) < 3:
+                messagebox.showwarning("Insufficient Data",
+                                    f"Only {len(embeddings)} photos captured.\n"
+                                    "Need at least 3 for good accuracy.",
+                                    parent=capture_window)
                 capture_window.destroy()
                 return
             
+            # Average embeddings
             import numpy as np
             avg_embedding = np.mean(embeddings, axis=0)
             avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
             
+            # Save
             self.recognizer.embeddings_db[student_id] = avg_embedding
             self.recognizer.save_embeddings()
             
-            messagebox.showinfo("Success", f"Added {len(embeddings)} face images for {student_name}!")
+            messagebox.showinfo("Success",
+                            f"Successfully enrolled {student_name}!\n"
+                            f"Captured {len(embeddings)} high-quality face images.",
+                            parent=capture_window)
+            
             capture_window.destroy()
             self.load_students()
         
         capture_window.bind('<Key>', on_key)
+        capture_window.protocol("WM_DELETE_WINDOW", lambda: (cap.release(), capture_window.destroy()))
+        
         update_frame()
     
     def delete_student(self):

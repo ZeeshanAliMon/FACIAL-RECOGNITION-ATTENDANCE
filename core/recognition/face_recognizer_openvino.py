@@ -108,7 +108,7 @@ class FaceRecognizer:
     def compare_embeddings(self, emb1, emb2):
         return 1.0 - np.dot(emb1, emb2)
     
-    def recognize(self, face_crop, threshold=0.40):
+    def recognize(self, face_crop, threshold=0.65):
         scores = []
         
         if face_crop is None or face_crop.size == 0:

@@ -23,10 +23,10 @@ detection:
   person_model_openvino: models/person-detection-0202.xml
   skip_frames: 2
 email:
-  enabled: false
-  instructor_email: instructor@university.edu
-  sender_email: attendance@university.edu
-  sender_password: your_app_password_here
+  enabled: True
+  instructor_email: zeeshanonline735@gmail.com
+  sender_email: pubagwala@gmail.com
+  sender_password: npssaygeribuhhrg
   smtp_port: 587
   smtp_server: smtp.gmail.com
   use_tls: true

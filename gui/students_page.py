@@ -305,9 +305,9 @@ class StudentsPage:
         
         embeddings = []
         captured_count = [0]
-        target_count = 15
+        target_count = 10
         
-        quality_status = [""]  # For displaying quality feedback
+        quality_status = [""]  
         
         def update_frame():
             if captured_count[0] >= target_count:
@@ -320,7 +320,7 @@ class StudentsPage:
             # Detect faces
             faces = self.face_detector.detect(frame)
             
-            # Quality checks
+            
             h_frame, w_frame = frame.shape[:2]
             quality_ok = False
             quality_msg = ""
@@ -346,13 +346,13 @@ class StudentsPage:
                 offset_x = abs(face_center_x - frame_center_x)
                 offset_y = abs(face_center_y - frame_center_y)
                 
-                # Quality criteria
-                size_ok = face_width > w_frame * 0.20  # Face at least 20% of frame width
+                
+                size_ok = face_width > w_frame * 0.10  
                 centered_x = offset_x < w_frame * 0.25
                 centered_y = offset_y < h_frame * 0.25
-                not_too_close = face_width < w_frame * 0.70  # Not too close
+                not_too_close = face_width < w_frame * 0.70  
                 
-                # Check all criteria
+                
                 if not size_ok:
                     quality_msg = "TOO FAR - Move closer"
                     color = (0, 0, 255)
@@ -370,14 +370,14 @@ class StudentsPage:
                     color = (0, 255, 0)
                     quality_ok = True
                 
-                # Draw face box
+                
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3)
                 
-                # Draw center guides
-                cv2.line(frame, (int(frame_center_x), 0), 
-                        (int(frame_center_x), h_frame), (255, 255, 255), 1)
-                cv2.line(frame, (0, int(frame_center_y)), 
-                        (w_frame, int(frame_center_y)), (255, 255, 255), 1)
+                
+                # cv2.line(frame, (int(frame_center_x), 0), 
+                #         (int(frame_center_x), h_frame), (255, 255, 255), 1)
+                # cv2.line(frame, (0, int(frame_center_y)), 
+                #         (w_frame, int(frame_center_y)), (255, 255, 255), 1)
             
             # Display quality message
             quality_status[0] = quality_msg

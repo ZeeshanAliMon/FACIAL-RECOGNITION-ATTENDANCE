@@ -43,7 +43,7 @@ Thumbs.db
 reports/
 *.xlsx
 *.csv
-/
+
 /scripts
 Dataset/
 videos/
@@ -54,7 +54,10 @@ videos/
 file_list.txt
 testing.py
 extra.py
+services/email_service.py
 /tests
 tests/
 extra/
 docs/
+api/
+config/

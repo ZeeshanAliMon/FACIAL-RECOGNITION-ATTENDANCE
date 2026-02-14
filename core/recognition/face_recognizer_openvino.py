@@ -13,7 +13,7 @@ class FaceRecognizer:
         
         core = Core()
         
-        # Load face recognition model
+        
         face_model_obj = core.read_model(face_model)
         self.face_compiled = core.compile_model(face_model_obj, "CPU")
         self.face_input = self.face_compiled.input(0)
@@ -108,7 +108,7 @@ class FaceRecognizer:
     def compare_embeddings(self, emb1, emb2):
         return 1.0 - np.dot(emb1, emb2)
     
-    def recognize(self, face_crop, threshold=0.65):
+    def recognize(self, face_crop, threshold=0.70):
         scores = []
         
         if face_crop is None or face_crop.size == 0:

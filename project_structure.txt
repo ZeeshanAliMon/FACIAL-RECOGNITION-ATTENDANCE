@@ -1,0 +1,202 @@
+.bat
+.gitignore
+api/core/detection/face_detector.py
+api/core/detection/__init__.py
+api/core/recognition/face_recognizer_openvino.py
+api/core/recognition/__init__.py
+api/core/__init__.py
+api/database/connection.py
+api/database/models.py
+api/database/__init__.py
+api/main.py
+api/README.md
+api/requirements.txt
+api/routes/analytics.py
+api/routes/attendance.py
+api/routes/bulk.py
+api/routes/cameras.py
+api/routes/sessions.py
+api/routes/students.py
+api/routes/__init__.py
+api/run.bat
+api/run.sh
+api/schemas.py
+build/AttendanceSystem/Analysis-00.toc
+build/AttendanceSystem/AttendanceSystem.pkg
+build/AttendanceSystem/base_library.zip
+build/AttendanceSystem/EXE-00.toc
+build/AttendanceSystem/localpycs/pyimod01_archive.pyc
+build/AttendanceSystem/localpycs/pyimod02_importers.pyc
+build/AttendanceSystem/localpycs/pyimod03_ctypes.pyc
+build/AttendanceSystem/localpycs/pyimod04_pywin32.pyc
+build/AttendanceSystem/localpycs/struct.pyc
+build/AttendanceSystem/PKG-00.toc
+build/AttendanceSystem/PYZ-00.pyz
+build/AttendanceSystem/PYZ-00.toc
+build/AttendanceSystem/warn-AttendanceSystem.txt
+build/AttendanceSystem/xref-AttendanceSystem.html
+config/cameras.yaml
+config/config.yaml
+config/thresholds.yaml
+config/__init__.py
+core/camera/camera_manager.py
+core/camera/ip_camera.py
+core/camera/zoom_controller.py
+core/camera/__init__.py
+core/detection/detector_factory.py
+core/detection/face_detector.py
+core/detection/person_detector_openvino.py
+core/detection/person_tracker.py
+core/detection/__init__.py
+core/recognition/embedding_manager.py
+core/recognition/face_recognizer_openvino.py
+core/recognition/matcher.py
+core/recognition/__init__.py
+core/tracking/presence_calculator.py
+core/tracking/temporal_tracker.py
+core/tracking/__init__.py
+core/__init__.py
+database/attendance_system.db
+database/manager.py
+database/models.py
+database/schema.sql
+database/__init__.py
+Dataset/akbar/w (10).png
+Dataset/akbar/w (7).png
+Dataset/akbar/w (8).png
+Dataset/akbar/w (9).png
+Dataset/akbar/__init__.py
+Dataset/Ali/a (2).jpeg
+Dataset/Ali/a.jpeg
+Dataset/Ali/WhatsApp Image 2026-01-06 at 16.29.40.jpeg
+Dataset/Ali/WhatsApp Image 2026-01-06 at 16.29.41.jpeg
+Dataset/Ali/WhatsApp Image 2026-01-06 at 16.29.42 (1).jpeg
+Dataset/Ali/WhatsApp Image 2026-01-06 at 16.29.42.jpeg
+Dataset/Ali/WhatsApp Image 2026-01-08 at 18.57.15.jpeg
+Dataset/Ali/__init__.py
+Dataset/Salman/l (2).png
+Dataset/Salman/l (3).png
+Dataset/Salman/l (4).png
+Dataset/Salman/l (5).png
+Dataset/Salman/l (6).png
+Dataset/Salman/l (7).png
+Dataset/Salman/l (8).png
+Dataset/Salman/l.png
+Dataset/Salman/__init__.py
+Dataset/Shah/h (2).png
+Dataset/Shah/h (3).png
+Dataset/Shah/h (4).png
+Dataset/Shah/h (5).png
+Dataset/Shah/h (6).png
+Dataset/Shah/h (7).png
+Dataset/Shah/h (8).png
+Dataset/Shah/h.png
+Dataset/Shah/__init__.py
+Dataset/wajahat/w (1).png
+Dataset/wajahat/w (11).png
+Dataset/wajahat/w (12).png
+Dataset/wajahat/w (2).png
+Dataset/wajahat/w (3).png
+Dataset/wajahat/w (4).png
+Dataset/wajahat/w (5).png
+Dataset/wajahat/w (6).png
+Dataset/wajahat/__init__.py
+Dataset/__init__.py
+docs/api_reference.md
+docs/architecture.md
+docs/deployment.md
+docs/__init__.py
+embeddings/buffalo_embeddings.pkl
+embeddings/__init__.py
+extra/one.py
+extra/testapi.py
+extra.py
+file_list.txt
+gui/attendance_page.py
+gui/camera_page.py
+gui/courses_page.py
+gui/images/add.jpg
+gui/images/bg.jpg
+gui/images/camera.jpg
+gui/images/exit.jpg
+gui/images/recognize.jpg
+gui/images/sessions.png
+gui/images/settings.png
+gui/images/Students.jpg
+gui/images/students.png
+gui/images/__init__.py
+gui/main.py
+gui/sessions_page.py
+gui/settings_page.py
+gui/students_page.py
+gui/__init__.py
+models/face-detection-adas-0001.bin
+models/face-detection-adas-0001.xml
+models/face-recognition-resnet100-arcface-onnx.bin
+models/face-recognition-resnet100-arcface-onnx.xml
+models/face-reidentification-retail-0095.bin
+models/face-reidentification-retail-0095.xml
+models/FP32/face-reidentification-retail-0095.bin
+models/FP32/face-reidentification-retail-0095.xml
+models/landmarks-regression-retail-0009.bin
+models/landmarks-regression-retail-0009.xml
+models/models/intel/person-detection-0202/FP16/person-detection-0202.bin
+models/models/intel/person-detection-0202/FP16/person-detection-0202.xml
+models/models/intel/person-detection-0202/FP16-INT8/person-detection-0202.bin
+models/models/intel/person-detection-0202/FP16-INT8/person-detection-0202.xml
+models/person-detection-0202.bin
+models/person-detection-0202.xml
+models/w600k_r50.bin
+models/w600k_r50.xml
+models/yolov8n.pt
+models/__init__.py
+project_structure.txt
+README.md
+reports/session_1_2026-02-11_20260211_161129.xlsx
+reports/session_2_2026-02-13_20260213_165916.xlsx
+reports/session_3_2026-02-13_20260213_174411.xlsx
+reports/session_4_2026-02-13_20260213_182225.xlsx
+reports/session_5_2026-02-14_20260214_172723.xlsx
+reports/session_6_2026-02-14_20260214_173519.xlsx
+reports/~$session_1_2026-02-11_20260211_161129.xlsx
+requirements.txt
+scripts/add_student.py
+scripts/benchmark.py
+scripts/build_embeddings.py
+scripts/check_attendance.py
+scripts/clear_embeddings.py
+scripts/create_dataset_session.py
+scripts/create_test_session.py
+scripts/debug_face.py
+scripts/fix_enrollment.py
+scripts/generate_templates.py
+scripts/init_db.py
+scripts/test recognition.py
+scripts/test_camera.py
+scripts/test_webcam.py
+scripts/__init__.py
+services/attendance_daemon.py
+services/attendance_daemon2.py
+services/attendance_service.py
+services/email_service.py
+services/enrollment_service.py
+services/export_service.py
+services/session_scheduler.py
+services/__init__.py
+templates/courses_template.xlsx
+templates/sections_template.xlsx
+templates/sessions_template.xlsx
+templates/students_template.xlsx
+testing.py
+tests/test_attendance.py
+tests/test_detection.py
+tests/test_recognition.py
+tests/__init__.py
+utils/image_utils.py
+utils/logger.py
+utils/validators.py
+utils/__init__.py
+video.mp4
+video2.mp4
+video3.mp4
+__init__.py

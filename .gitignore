@@ -59,6 +59,5 @@ services/email_service.py
 tests/
 extra/
 docs/
-api/
 config/
 utils/

@@ -114,24 +114,21 @@ class CameraPage:
             
             if frame is None:
                 continue
-            # frame = cv2.resize(frame,(400,400))
 
-            # persons = self.person_tracker.track(frame)
-            # student_count = len(persons)
-            
-            # for x1, y1, x2, y2, tid in persons:
-            #     cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            # cv2.putText(frame, f"Students: {student_count}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
+            frame = cv2.resize(frame, (640, 480))
             results = self.model.predict(frame, conf=0.5, iou=0.45, classes=[0], imgsz=320, verbose=False)
-
-    # 4. Visualize
-    # .plot() draws the bounding boxes and labels automatically
             annotated_frame = results[0].plot()
-            # frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            # img = Image.fromarray(frame_rgb)
+            
+            student_count = len(results[0].boxes)
+            cv2.putText(annotated_frame, f"Students: {student_count}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
+            
+            frame_rgb = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(frame_rgb)
             img = img.resize((1260, 650))
-            # cv2.imshow("image",img)
             imgtk = ImageTk.PhotoImage(image=img)
             
-            self.video_frame.imgtk = imgtk
-            self.video_frame.configure(image=imgtk)
+            self.root.after(0, self._update_frame, imgtk)
+
+    def _update_frame(self, imgtk):
+        self.video_frame.imgtk = imgtk
+        self.video_frame.configure(image=imgtk)

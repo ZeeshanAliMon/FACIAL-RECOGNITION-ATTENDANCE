@@ -16,18 +16,11 @@ camera_manager = CameraManager()
 person_tracker = PersonTracker()
 
 @router.get("/")
-
 async def get_all_cameras():
     cameras = []
     for classroom_id, cam_info in camera_manager.cameras.items():
-        try:
-            cam = camera_manager.get_camera(classroom_id)
-            is_active = cam is not None and cam.is_opened()
-            if cam:
-                cam.release()
-                camera_manager.cameras[classroom_id]['camera'] = None
-        except:
-            is_active = False
+        cam = camera_manager.cameras[classroom_id].get('camera')
+        is_active = cam is not None and cam.is_opened()
         cameras.append({
             "classroom_id": classroom_id,
             "classroom_number": cam_info['classroom_number'],
@@ -42,8 +35,6 @@ async def test_camera(classroom_id: int):
     if frame is None:
         return {"classroom_id": classroom_id, "status": "failed", "message": "Cannot capture frame from camera"}
     return {"classroom_id": classroom_id, "status": "success", "frame_shape": frame.shape, "message": "Camera is working"}
-
-
 
 def generate_frames(classroom_id: int):
     try:

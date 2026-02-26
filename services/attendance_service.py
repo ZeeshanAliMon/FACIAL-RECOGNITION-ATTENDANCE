@@ -37,15 +37,14 @@ class AttendanceService:
         db_session = self.db.get_session()
         try:
             from database.models import ClassSession, Section, Course, Classroom
-            
             class_session = db_session.query(ClassSession).filter_by(session_id=session_id).first()
             if not class_session:
                 return {}
-            
+
             section = db_session.query(Section).filter_by(section_id=class_session.section_id).first()
             course = db_session.query(Course).filter_by(course_id=section.course_id).first() if section else None
             classroom = db_session.query(Classroom).filter_by(classroom_id=section.classroom_id).first() if section else None
-            
+
             return {
                 'session_id': session_id,
                 'date': class_session.session_date,
@@ -54,20 +53,30 @@ class AttendanceService:
                 'course_name': course.course_name if course else 'N/A',
                 'course_code': course.course_code if course else 'N/A',
                 'section_number': section.section_number if section else 'N/A',
-                'classroom': classroom.classroom_number if classroom else 'N/A'
+                'classroom': classroom.classroom_number if classroom else 'N/A',
+                'instructor_email': section.instructor_email if section else None,  # per-section email
             }
         finally:
             db_session.close()
-    
+
     def send_instructor_email(self, session_id, session_info, report_file, report_data):
         if not self.email_service.enabled:
             return
-        
+
+        # use section's instructor_email, fall back to config
+        instructor_email = (
+            session_info.get('instructor_email')
+            or self.config.get('email', {}).get('instructor_email')
+        )
+        if not instructor_email:
+            print("[SERVICE] No instructor email configured, skipping instructor report")
+            return
+
         present = sum(1 for r in report_data if r['status'] == 'Present')
         absent = sum(1 for r in report_data if r['status'] == 'Absent')
         late = sum(1 for r in report_data if r['status'] == 'Late')
         total = len(report_data)
-        
+
         session_info.update({
             'total_students': total,
             'present_count': present,
@@ -75,9 +84,7 @@ class AttendanceService:
             'late_count': late,
             'attendance_rate': (present / total * 100) if total > 0 else 0
         })
-        
-        instructor_email = self.config.get('email', {}).get('instructor_email', 'instructor@university.edu')
-        
+
         self.email_service.send_attendance_report(instructor_email, session_info, report_file)
     
     def send_student_notifications(self, session_id, session_info, report_data):

@@ -56,3 +56,12 @@ class CameraManager:
         for cam_info in self.cameras.values():
             if cam_info['camera']:
                 cam_info['camera'].release()
+    # Add this method to CameraManager in core/camera/camera_manager.py
+
+    def release_camera(self, classroom_id):
+        if classroom_id in self.cameras:
+            cam_info = self.cameras[classroom_id]
+            if cam_info['camera']:
+                cam_info['camera'].release()
+                cam_info['camera'] = None
+                print(f"[CAMERA] Released camera for classroom {classroom_id}")

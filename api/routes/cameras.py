@@ -44,22 +44,19 @@ def generate_frames(classroom_id: int):
                 break
 
             frame = cv2.resize(frame, (640, 480))
-            persons = person_tracker.track(frame)
+            results = person_tracker.model.predict(frame, conf=0.3, classes=[0], verbose=False)
+            annotated = results[0].plot(labels=False)
 
-            for x1, y1, x2, y2, tid in persons:
-                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                cv2.putText(frame, f"ID:{tid}", (x1, y1 - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+            count = len(results[0].boxes)
+            cv2.putText(annotated, f"Students: {count}", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
 
-            cv2.putText(frame, f"Students: {len(persons)}", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
-
-            _, buffer = cv2.imencode('.jpg', frame)
+            _, buffer = cv2.imencode('.jpg', annotated)
             yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
     finally:
         cam_info = camera_manager.cameras.get(classroom_id)
         if cam_info and cam_info['camera']:
             cam_info['camera'].release()
             cam_info['camera'] = None
-            print(f"[CAMERA] Released classroom {classroom_id}")
 
 @router.get("/{classroom_id}/stream")
 async def live_stream(classroom_id: int, request: Request):

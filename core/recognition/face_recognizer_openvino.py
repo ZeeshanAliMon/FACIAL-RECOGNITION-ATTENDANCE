@@ -37,10 +37,26 @@ class FaceRecognizer:
         print(f"[INFO] Landmarks model loaded: {landmark_model}")
 
     def load_embeddings(self):
+       
         if os.path.exists(self.db_path):
             try:
                 with open(self.db_path, 'rb') as f:
-                    self.embeddings_db = pickle.load(f)
+                    data = pickle.load(f)
+
+                # normalize structure — ensure every value is a list of vectors
+                cleaned = {}
+                for uid, val in data.items():
+                    uid = str(uid)  
+                    if isinstance(val, np.ndarray) and val.ndim == 1:
+                        
+                        cleaned[uid] = [val]
+                    elif isinstance(val, list):
+                        # trim to max_embeddings keeping best ones
+                        cleaned[uid] = self._select_best_embeddings(val, n=self.max_embeddings)
+                    else:
+                        continue
+
+                self.embeddings_db = cleaned
                 total = sum(len(v) for v in self.embeddings_db.values())
                 print(f"[INFO] Loaded {len(self.embeddings_db)} students, {total} total embeddings")
             except Exception as e:
@@ -49,7 +65,6 @@ class FaceRecognizer:
         else:
             print(f"[WARNING] Embeddings file not found: {self.db_path}")
             self.embeddings_db = {}
-
     def save_embeddings(self):
         try:
             os.makedirs(os.path.dirname(self.db_path), exist_ok=True)

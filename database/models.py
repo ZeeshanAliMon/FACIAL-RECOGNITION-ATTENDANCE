@@ -28,24 +28,26 @@ class Course(Base):
 
 class Section(Base):
     __tablename__ = 'sections'
-    
+
     section_id = Column(Integer, primary_key=True, autoincrement=True)
     course_id = Column(Integer, ForeignKey('courses.course_id', ondelete='CASCADE'), nullable=False)
     classroom_id = Column(Integer, ForeignKey('classrooms.classroom_id', ondelete='CASCADE'), nullable=False)
     section_number = Column(Integer, nullable=False)
+    schedule_type = Column(String, default='STT')
     start_time = Column(String, nullable=False)
     duration_minutes = Column(Integer, nullable=False)
+    instructor_email = Column(String)
     created_at = Column(String, default=lambda: datetime.now().isoformat())
-    
+
     __table_args__ = (
         UniqueConstraint('course_id', 'section_number', name='unique_course_section'),
     )
-    
+
     course = relationship('Course', back_populates='sections')
     classroom = relationship('Classroom', back_populates='sections')
     enrollments = relationship('Enrollment', back_populates='section', cascade='all, delete-orphan')
     sessions = relationship('ClassSession', back_populates='section', cascade='all, delete-orphan')
-
+    
 class Student(Base):
     __tablename__ = 'students'
     

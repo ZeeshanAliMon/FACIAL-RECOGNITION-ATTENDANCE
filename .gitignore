@@ -53,6 +53,8 @@ videos/
 
 file_list.txt
 testing.py
+project_structure.txt
+project_structure_updated.txt
 extra.py
 services/email_service.py
 /tests

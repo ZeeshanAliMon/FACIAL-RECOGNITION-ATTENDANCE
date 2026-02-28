@@ -226,7 +226,7 @@ class StudentsPage:
             messagebox.showerror("Error", "No valid faces found in selected images!")
             return
 
-        self.recognizer.embeddings_db[university_id] = embeddings
+        self.recognizer.add_person(university_id, embeddings)
         self.recognizer.save_embeddings()
 
         messagebox.showinfo("Success", f"Added {len(embeddings)} face images for {student_name}!")

@@ -3,7 +3,7 @@ import numpy as np
 from openvino.runtime import Core
 
 class FaceDetector:
-    def __init__(self, conf=0.2, model_path="models/face-detection-adas-0001.xml"):
+    def __init__(self, conf=0.4, model_path="models/face-detection-adas-0001.xml"):
         self.conf = conf
         core = Core()
         model = core.read_model(model_path)

@@ -14,8 +14,7 @@ from core.detection.face_detector import FaceDetector
 from core.recognition.face_recognizer_openvino import FaceRecognizer
 from core.tracking.temporal_tracker import TemporalTracker
 from services.attendance_service import AttendanceService
-from zoom_controller import ZoomController
-
+from core.camera.zoom_controller import ZoomController
 
 class AttendanceDaemon:
     def __init__(self, config_path='config/config.yaml'):

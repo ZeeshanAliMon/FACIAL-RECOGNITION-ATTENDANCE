@@ -207,29 +207,46 @@ class StudentsPage:
         parent_window.destroy()
 
         embeddings = []
+        failed = 0
         for filepath in filepaths:
-            img = cv2.imread(filepath)
+            img = cv2.imread(filepath, cv2.IMREAD_COLOR)
             if img is None:
+                failed += 1
                 continue
+            # Handle RGBA PNGs or grayscale
+            if img.ndim == 2:
+                img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+            elif img.shape[2] == 4:
+                img = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
             faces = self.face_detector.detect(img)
             if not faces:
+                failed += 1
                 continue
             x1, y1, x2, y2 = faces[0]
             face_crop = img[y1:y2, x1:x2]
             if face_crop.size == 0:
+                failed += 1
                 continue
             emb = self.recognizer.get_embedding(face_crop)
             if emb is not None:
                 embeddings.append(emb)
+            else:
+                failed += 1
 
         if not embeddings:
             messagebox.showerror("Error", "No valid faces found in selected images!")
             return
 
-        self.recognizer.add_person(university_id, embeddings)
+        # Save embeddings directly — do NOT call add_person() which would
+        # treat embeddings as crops and run get_embedding() on them again
+        best = self.recognizer._select_best_embeddings(embeddings, n=self.recognizer.max_embeddings)
+        self.recognizer.embeddings_db[university_id] = best
         self.recognizer.save_embeddings()
 
-        messagebox.showinfo("Success", f"Added {len(embeddings)} face images for {student_name}!")
+        msg = f"Added {len(embeddings)} embeddings for {student_name}!"
+        if failed:
+            msg += f"\n({failed} images skipped — no face detected)"
+        messagebox.showinfo("Success", msg)
         self.load_students()
 
     def capture_from_webcam(self, student_id, student_name, university_id, parent_window):
